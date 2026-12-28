@@ -1,7 +1,7 @@
 import type { AddedItem } from "@shared/addedItems";
 import { addedStateLine } from "@shared/addedItemWords";
 import { fileSizeWords } from "@shared/attachments";
-import { formatLanguageDate, formatList } from "@shared/i18n/format";
+import { formatLanguageDate, formatList, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { said, wordSaid, wordSentence } from "@shared/i18n/said";
 import {
@@ -25,6 +25,7 @@ import { LINE } from "./CommunityLists";
 import { refusalWords } from "./communityWords";
 import { crewReachWords } from "./crewReachWords";
 import { useListedStands } from "./ListedStands";
+import { addsWords } from "./listedAddsWords";
 import { FileButtons, useFileReader } from "./RunbookFiles";
 import { ROW_GAP, SectionLabel } from "./settingRows";
 import type { Community } from "./useCommunity";
@@ -140,7 +141,12 @@ export function CommunityItem({
           <h2>
             <bdi>{row?.name ?? item.name}</bdi>
           </h2>
-          {author !== undefined && <p>{m.communityByAuthor({ author })}</p>}
+          {author !== undefined && (
+            <p>
+              {m.communityByAuthor({ author })}
+              {row?.adds && <span data-shared-adds=""> · {addsWords(row.adds)}</span>}
+            </p>
+          )}
         </div>
         {!gone && stands.control}
       </header>
@@ -377,6 +383,14 @@ function About({ row, about }: { row: ListedRow; about: ListedAbout | undefined 
     <div className="fm-item-part" data-shared-about="">
       <SectionLabel>{m.communityAbout()}</SectionLabel>
       <dl className="fm-item-facts" data-setting-row="">
+        {row.adds && row.adds.month > 0 && (
+          <Fact label={m.communityAdds()} mark="adds">
+            {m.communityAddsMonth({
+              total: formatNumber(row.adds.total),
+              month: formatNumber(row.adds.month),
+            })}
+          </Fact>
+        )}
         <Fact label={m.communityVersions({ count: versions.length || 1 })} mark="versions">
           {versions.length === 0
             ? row.version
