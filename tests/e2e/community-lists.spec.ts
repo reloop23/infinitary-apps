@@ -460,7 +460,7 @@ test("Find's Order puts the most added or the last updated first, and says each 
       expect(await drawn()).toEqual(newest);
     });
 
-    await test.step("by keys, each order puts its own first, equal totals newest first", async () => {
+    await test.step("reached by Tab and picked by a letter, each order puts its own first, equal totals newest first", async () => {
       await find(page).press("Tab");
       await expect(order).toBeFocused();
       // A letter picks on every system; an arrow opens the menu on a Mac.
@@ -470,7 +470,8 @@ test("Find's Order puts the most added or the last updated first, and says each 
         .poll(drawn)
         .toEqual(["release-notes", "receipt-filer", "garden-log", "trip-notes"]);
       await expect(list(page, "runbooks")).toContainText(m.communityMostAddedRunbooks());
-      await order.press("r");
+      // A second letter within a second would be read as one word with the first.
+      await order.selectOption("updated");
       await expect
         .poll(drawn)
         .toEqual(["receipt-filer", "garden-log", "trip-notes", "release-notes"]);
