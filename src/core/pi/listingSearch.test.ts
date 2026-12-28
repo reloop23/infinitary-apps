@@ -142,7 +142,10 @@ describe("the first mate's search of shared panels and runbooks", () => {
     expect(unread.order).toContain("newest first");
     // Both were listed on one day, so only the words put the one named for them first.
     const matched = await search(
-      [one("panel", "a-timer", { description: "A clock." }), one("panel", "b-clock")],
+      [
+        one("panel", "a-timer", { name: "Timer", description: "A clock that counts down." }),
+        one("panel", "b-clock", { name: "Clock" }),
+      ],
       { order: "added", text: "clock" },
     );
     expect(lines(matched).map(({ id }) => id)).toEqual(["b-clock", "a-timer"]);
