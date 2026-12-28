@@ -99,11 +99,11 @@
   font-size: var(--text-sm);
 }
 
-/* As wide as Update, so the adds of every row end on one line. */
+/* The room Add takes with its pending word, in English, so a row with a quiet word ends its adds where the others do. */
 .fm-shared-stands {
   display: flex;
   justify-content: flex-end;
-  min-width: 64px;
+  min-width: 86px;
 }
 
 /* Which kind on one side, the order on the other; on a narrow window one above the other. */
