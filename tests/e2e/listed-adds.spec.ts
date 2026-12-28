@@ -11,7 +11,14 @@ import { waitForFirstmateIdle } from "./crew";
 import { cardBody, panelBody } from "./frames";
 import { redirectGitClones } from "./homeFixtures";
 import { type LaunchedApp, launchApp } from "./launch";
-import { AUTHOR, authorRepository, expectListedFiles, listing, standInIndex } from "./listedItems";
+import {
+  AUTHOR,
+  authorRepository,
+  expectListedFiles,
+  listing,
+  standInCounter,
+  standInIndex,
+} from "./listedItems";
 import { promptInput } from "./prompt";
 import { providerMessages, servedInstructions } from "./providerRequest";
 import { feedLine } from "./rails";
@@ -27,7 +34,9 @@ import { pressKey } from "./windowKeys";
  * app's consent card, and Add it serves it; a moved index entry or an
  * unlisted commit is refused in plain words; it works from a window on
  * another computer; and an organization's sources judge it as the GitHub
- * repository it is. The index and the author's GitHub repository are this
+ * repository it is. A finished add tells the add counter the item's id and
+ * nothing else, once, and only while Diagnostics is on (INF-19745's approved
+ * plan, part "most-added"). The index and the author's GitHub repository are this
  * computer's own (./listedItems.ts); the first mate's words are scripted.
  */
 
@@ -241,17 +250,88 @@ test("asking for a shared panel and runbook raises the consent card, and only wh
       expect(await answered(at, "names other files")).toContain("Not added");
     });
 
-    // Every read of the index was the same plain request.
+    // Every read of the index and the files beside it was the same plain request.
     expect(
       new Set(
         index.requests.map((one) =>
           JSON.stringify([one.method, one.url, one.headers["user-agent"]]),
         ),
       ),
-    ).toEqual(new Set([JSON.stringify(["GET", "/index.json", "infinitary"])]));
+    ).toEqual(
+      new Set(
+        ["/index.json", "/adds.json", "/details.json"].map((url) =>
+          JSON.stringify(["GET", url, "infinitary"]),
+        ),
+      ),
+    );
   } finally {
     await at.close();
     await index.close();
+  }
+});
+
+test("a finished add tells the counter the item's id alone, and nothing while Diagnostics is off", async () => {
+  test.setTimeout(120_000);
+  const { index, launch } = await desk();
+  const counter = await standInCounter();
+  const at = await launch(counter.env);
+  const { page } = at;
+  const counted = (title: string) =>
+    cardBody(page, title).locator("body").getByText(m.cardConsentCounted());
+  const addIt = async (id: string, title: string, line: string) => {
+    await say(page, ADD_LISTED_MARKER + id);
+    await expect(shownCard(page, title)).toBeVisible({ timeout: 30_000 });
+    await waitForFirstmateIdle(page);
+    return async () => {
+      await pressKey(page.getByRole("button", { name: "Add it", exact: true }), "Enter");
+      await expect(feedLine(page, line)).toBeVisible({ timeout: 30_000 });
+    };
+  };
+  const diagnostics = (on: boolean) =>
+    page.evaluate((next) => window.infinitary.settings.setSharing("diagnostics", next), on);
+  try {
+    await page.evaluate(() => window.infinitary.settings.markSharingViewed("diagnostics"));
+
+    await test.step("Diagnostics on: the card says so, and only its click sends the id", async () => {
+      const add = await addIt(PANEL_ID, CLOCK_TITLE, panelAddedLine("Tokyo", AUTHOR));
+      await expect(counted(CLOCK_TITLE)).toBeVisible();
+      expect(counter.adds).toEqual([]);
+      await add();
+      await expect.poll(() => counter.adds.length).toBe(1);
+      const [sent] = counter.adds;
+      expect([sent?.line, sent?.body]).toEqual(["POST /v1/adds", `{"id":"${PANEL_ID}"}`]);
+      expect(sent?.headers).toEqual({
+        host: new URL(counter.env.INFINITARY_ADD_COUNTER_URL).host,
+        connection: "keep-alive",
+        "content-type": "application/json",
+        "content-length": String(sent?.body.length),
+        "user-agent": "infinitary",
+        accept: "*/*",
+        "accept-language": "*",
+        "accept-encoding": "gzip, deflate",
+        "sec-fetch-mode": "cors",
+      });
+    });
+
+    await test.step("Diagnostics off: the card says nothing of it, and an add sends nothing, then or later", async () => {
+      await diagnostics(false);
+      const title = runbookConsentTitle(NOTES);
+      const add = await addIt(NOTES_ID, title, runbookAddedLine(NOTES, AUTHOR));
+      await expect(cardBody(page, title).locator("body")).toContainText(
+        m.cardConsentListedGuidance(),
+      );
+      await expect(counted(title)).toHaveCount(0);
+      await add();
+      await diagnostics(true);
+      await waitForFirstmateIdle(page);
+      expect(counter.adds).toHaveLength(1);
+    });
+  } finally {
+    await at.close();
+    // Closing waited for whatever was still on its way.
+    expect(counter.adds.map(({ body }) => body)).toEqual([`{"id":"${PANEL_ID}"}`]);
+    await index.close();
+    await counter.close();
   }
 });
 
