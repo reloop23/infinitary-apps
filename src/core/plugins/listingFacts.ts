@@ -72,7 +72,7 @@ export class ListingFacts {
       ...{ fetchImpl, now },
     });
     this.now = now;
-    this.adds = new KeptPublicFile({
+    this.adds = new KeptPublicFile<ReadonlyMap<string, ListedAdds>>({
       ...beside("adds.json"),
       // i18n-exempt: a log line's words
       what: "the shared list's add totals",

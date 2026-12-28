@@ -37,13 +37,13 @@ export function addsCounted({
   /** The person's github.com sign-in, which says whose a listing is. */
   login: () => string | undefined;
 }): CountedAdds {
-  const counts = ({ listing, installedAt }: CountableAdd): listing is AddedListing => {
+  const counts = ({ listing, installedAt }: CountableAdd): boolean => {
     if (!listing || installedAt) return false;
     const me = login();
     return !(me && sameLogin(listing.author, me)) && counter.countsAdds();
   };
   return {
-    counts: (add) => counts(add),
+    counts,
     finished: (add) => {
       if (add.listing && counts(add)) counter.countAdd(add.listing.id);
     },

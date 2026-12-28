@@ -55,7 +55,7 @@ const listing = (id: string, author = "ana-r") => ({
 function home(
   settings: SettingsStore,
   url: string | null,
-  { destination = "stats.example" as string | null, locked = () => false } = {},
+  { destination = "stats.example" as string | null, locked = (): boolean => false } = {},
 ) {
   const sends: Promise<void>[] = [];
   const sharing = new SharingService({
