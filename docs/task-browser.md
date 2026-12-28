@@ -1777,6 +1777,7 @@ It uses its installed browser identity and does not suppress its automation indi
   so the page waiting for that site stops loading,
   which takes the question away,
   and the refusal is told to the core as the built-in engine's is.
+  A site that only offers to take a certificate is refused the same way when the computer holds one it takes, since Chrome cannot be told to go on without; the built-in engine opens it with none.
   The guard reads record headers for it,
   never what a connection carries,
   and a site that answers nothing at all shows no such sign:

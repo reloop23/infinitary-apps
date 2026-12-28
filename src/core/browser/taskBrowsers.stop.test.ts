@@ -127,6 +127,16 @@ describe("a crewmate's stop", () => {
     });
   });
 
+  it("answers a read whose page never answers, though the page is gone", async () => {
+    const t = task();
+    await t.crew.navigate({ url: SITE });
+    t.page().nodes = () => new Promise(() => undefined);
+    const read = t.crew.inspect({});
+    await flush();
+    expect((await settled(t.crew.close()))?.text).toContain("Stopped this task's browser");
+    expect((await settled(read))?.text).toContain("Your stop ended this command");
+  });
+
   it("lets a click that began finish first", async () => {
     const t = task();
     await t.crew.navigate({ url: SITE });
