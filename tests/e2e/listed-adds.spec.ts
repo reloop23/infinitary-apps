@@ -495,10 +495,10 @@ test("asked for the most added, the first mate reads what Find shows, and reads 
     expect(two.ids).toEqual(expected.slice(20, 40));
     const three = await readFrom(two.after ?? "", expected[40] ?? "");
     expect(three).toEqual({ ids: expected.slice(40), after: undefined });
-    const window = await page.evaluate(() =>
+    const find = await page.evaluate(() =>
       window.infinitary.listings.find({ words: "", order: "added" }),
     );
-    expect(window.rows.map(({ id }) => id)).toEqual(one.ids);
+    expect(find.rows.map(({ id }) => id)).toEqual(one.ids);
   } finally {
     await at.close();
     await index.close();
