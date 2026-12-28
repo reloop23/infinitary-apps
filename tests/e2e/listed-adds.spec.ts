@@ -370,8 +370,8 @@ test("a finished add tells the counter the item's id alone, and nothing while Di
       const add = await askFor(page, PLAN_ID, { counted: true });
       await diagnostics(page, false);
       await add();
-      await diagnostics(page, true);
-      await waitForFirstmateIdle(page);
+      // The count is decided after the feed line, once the add is whole; the next card waits for that.
+      await askFor(page, NOTES_ID, { counted: false });
       expect(counter.adds).toHaveLength(1);
     });
   } finally {
