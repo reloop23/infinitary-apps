@@ -121,7 +121,7 @@ describe("the one search of the public list", () => {
       let ids = 0;
       const more = (count: number) =>
         Array.from({ length: count }, () => made(next, `item-${String(ids++).padStart(3, "0")}`));
-      let list = more(Math.floor(next() * 90));
+      let list = more(Math.floor(next() * 130));
       const words = shuffled(next, WORDS).slice(0, Math.floor(next() * 4));
       const kind = pickFrom(next, [undefined, "panel", "runbook"] as const);
       const order = pickFrom(next, [undefined, "newest", "added", "updated"] as const);

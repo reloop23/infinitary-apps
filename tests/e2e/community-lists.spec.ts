@@ -127,6 +127,8 @@ test("a listed runbook and a listed panel are found, read and added from Communi
       await find(page).pressSequentially("standup");
       await expect(row(page, CLOCK_ID)).toHaveCount(0);
       await page.keyboard.press("Tab");
+      await expect(page.locator("[data-community-order]")).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(open(page, NOTES_ID)).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.locator("[data-community-back]")).toBeFocused();
