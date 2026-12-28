@@ -24,6 +24,15 @@ async function settled<T>(step: Promise<T>): Promise<T | undefined> {
   return answer;
 }
 
+/** A step's answer, naming the case when none comes: a picture's file is written for real, so it takes a while. */
+async function answered<T>(step: Promise<T>, name = "the step"): Promise<T> {
+  let late: NodeJS.Timeout | undefined;
+  const bound = new Promise<never>((_, reject) => {
+    late = setTimeout(() => reject(new Error(`no answer: ${name}`)), 2_000);
+  });
+  return Promise.race([step, bound]).finally(() => clearTimeout(late));
+}
+
 /** A task's browser whose page loads, or whose next opens wait, as the test says. */
 function task() {
   let hold: Promise<void> | undefined;
@@ -90,20 +99,19 @@ describe("a crewmate's stop", () => {
         };
         const asked = order.map((command) => run[command]());
         await flush();
-        const stop = await settled(t.crew.close());
-        expect(stop?.text, name).toMatch(/^Stopped|^No browser is open/);
+        const stop = await answered(t.crew.close(), name);
+        expect(stop.text, name).toMatch(/^Stopped|^No browser is open/);
         expect(t.browsers.isOpen("t1"), name).toBe(false);
         t.letOpen();
-        for (const answer of asked) expect(await settled(answer), name).toBeDefined();
+        for (const answer of asked) await answered(answer, name);
         expect(t.browsers.isOpen("t1"), name).toBe(false);
         expect(
           t.pages.every((page) => page.closed),
           name,
         ).toBe(true);
         // The next open is a fresh browser, which no earlier command touches.
-        if (!browserOpen) t.letOpen();
-        const next = await settled(t.crew.navigate({ url: SITE }));
-        expect(next?.text, name).toContain(`Opened ${SITE}.`);
+        const next = await answered(t.crew.navigate({ url: SITE }), name);
+        expect(next.text, name).toContain(`Opened ${SITE}.`);
         t.browsers.closeAll();
       }
     }
@@ -133,8 +141,8 @@ describe("a crewmate's stop", () => {
     t.page().nodes = () => new Promise(() => undefined);
     const read = t.crew.inspect({});
     await flush();
-    expect((await settled(t.crew.close()))?.text).toContain("Stopped this task's browser");
-    expect((await settled(read))?.text).toContain("Your stop ended this command");
+    expect((await answered(t.crew.close())).text).toContain("Stopped this task's browser");
+    expect((await answered(read)).text).toContain("Your stop ended this command");
   });
 
   it("lets a click that began finish first", async () => {

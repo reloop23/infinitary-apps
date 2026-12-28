@@ -58,7 +58,13 @@ import {
 import { CaptainInput } from "./captainInput";
 import type { CertificateAsker } from "./certificateAsk";
 import { type ConnectionGuardHandle, startConnectionGuard } from "./connectionGuard";
-import { CrewmateCommands, refused, stoppedFirst, stoppedOpening } from "./crewmateCommands";
+import {
+  type BrowserAnswer,
+  CrewmateCommands,
+  refused,
+  stoppedFirst,
+  stoppedOpening,
+} from "./crewmateCommands";
 import { type CrewmateTurn, CrewmateTurns } from "./crewmateTurns";
 import { checkOpenable, decidePageRequest, headersOf, originKey, pageBlock } from "./destinations";
 import { PageDiagnostics } from "./diagnostics";

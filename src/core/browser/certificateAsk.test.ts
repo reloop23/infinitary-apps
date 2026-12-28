@@ -28,7 +28,7 @@ function record(type: number, length: number, message = 0xa7): Buffer {
   bytes.writeUInt16BE(0x0303, 1);
   bytes.writeUInt16BE(length, 3);
   if (length > 0) bytes.writeUInt8(message, 5);
-  if (message === 1) bytes.writeUIntBE(length - 4, 6, 3);
+  if (type === 22 && message === 1) bytes.writeUIntBE(length - 4, 6, 3);
   return bytes;
 }
 
@@ -92,6 +92,7 @@ describe("a connection asked for a client certificate", () => {
     (_name, { turns, asked }) => {
       const sent = turns.map(([browser]) => browser);
       const total = sent.reduce((sum, bytes) => sum + bytes.length, 0);
+      const wrong: [number, number][] = [];
       for (let first = 0; first <= total; first += 1) {
         for (let second = first; second <= total; second += 1) {
           const watch = new HelloWatch();
@@ -108,10 +109,10 @@ describe("a connection asked for a client certificate", () => {
             at += browser.length;
             if (server.length > 0) watch.answered(server);
           }
-          if (watch.asked !== asked)
-            expect({ first, second, asked: watch.asked }).toEqual({ asked });
+          if (watch.asked !== asked) wrong.push([first, second]);
         }
       }
+      expect(wrong).toEqual([]);
     },
   );
 });
