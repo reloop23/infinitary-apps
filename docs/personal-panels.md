@@ -720,7 +720,7 @@ No window receives the whole list, so it may hold thousands of items.
 - When nothing holds every word, those holding the most of them follow instead.
 - Asked for the most added, the greatest total comes first; asked for the recently updated, the item whose newest version was listed last.
   The same items are found, that figure takes the place of where the words are, and equal figures go newest first.
-- Until the totals were ever read, asking for the most added answers the newest, and `orders` leaves it out.
+- Until the totals were ever read, asking for the most added answers the newest, or the best match with words, and `orders` leaves it out.
 
 An answer's `next` is its last row's own place in that order, never a count of rows,
 so a reader who continues after the list was read again misses and repeats nothing that stayed as it was.

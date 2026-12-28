@@ -273,11 +273,7 @@ export const APP_READS = {
     args: listingSearchArgs,
     run: async (dispatch, args) => {
       const ask = listingAsk(listingSearchArgs.parse(args));
-      return foundListings(
-        await dispatch("inf:settings:listings:find", [ask]),
-        Date.now(),
-        ask.order,
-      );
+      return foundListings(await dispatch("inf:settings:listings:find", [ask]), Date.now(), ask);
     },
   },
   "update.status": fromCatalog("update.status"),

@@ -39,7 +39,7 @@ async function search(
     made: { items: async () => [], login: () => undefined },
   });
   const ask = listingAsk(listingSearchArgs.parse(args));
-  return foundListings(await lists.find(ask), NOW, ask.order);
+  return foundListings(await lists.find(ask), NOW, ask);
 }
 
 /** The lines a model reads, each from between the marks. */
@@ -100,6 +100,30 @@ describe("the first mate's search of shared panels and runbooks", () => {
 
   // INF-19745's approved plan: "Your first mate's search of Community gets the same facts and orders,
   // so you can ask it for the most added calendar panel."
+  // INF-19239's approved plan: the first mate reads on from "a place to continue from".
+  it("reads on through the most added, repeating and losing nothing", async () => {
+    const all = Array.from({ length: 45 }, (_, at) => one("panel", `clock-${10 + at}`));
+    // Whole tens, so four at a time tie, and the greatest are the last by id.
+    const total = (at: number) => 10 * Math.floor(at / 4);
+    const adds = new Map(
+      all.flatMap(({ id }, at) => (total(at) ? [[id, { total: total(at), month: 0 }]] : [])),
+    );
+    const read: (string | undefined)[] = [];
+    let after: string | undefined;
+    do {
+      const page = lines(
+        await search(all, { order: "added", ...(after ? { after } : {}) }, "ready", adds),
+      );
+      after = page.at(-1)?.after;
+      read.push(...page.filter((row) => row.id).map((row) => row.id));
+    } while (after);
+    const expected = all
+      .map(({ id }, at) => ({ id, total: total(at) }))
+      .sort((a, b) => b.total - a.total || (a.id < b.id ? -1 : 1))
+      .map(({ id }) => id);
+    expect(read).toEqual(expected);
+  });
+
   it("answers the most added first, and says when no totals were ever read", async () => {
     const all = [one("panel", "a-clock"), one("panel", "b-clock"), one("panel", "c-clock")];
     const adds = new Map([
@@ -116,5 +140,12 @@ describe("the first mate's search of shared panels and runbooks", () => {
     const unread = await search(all, { order: "added" });
     expect(lines(unread).map(({ id }) => id)).toEqual(["a-clock", "b-clock", "c-clock"]);
     expect(unread.order).toContain("newest first");
+    // Both were listed on one day, so only the words put the one named for them first.
+    const matched = await search(
+      [one("panel", "a-timer", { description: "A clock." }), one("panel", "b-clock")],
+      { order: "added", text: "clock" },
+    );
+    expect(lines(matched).map(({ id }) => id)).toEqual(["b-clock", "a-timer"]);
+    expect(matched.order).toContain("best match first");
   });
 });

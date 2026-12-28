@@ -3,7 +3,6 @@ import {
   type ListedAdds,
   type ListedAsk,
   type ListedFound,
-  type ListedOrder,
   type ListedRow,
   listedAskSchema,
 } from "@shared/listings";
@@ -47,7 +46,7 @@ export const listingAsk = ({
 export function foundListings(
   { state, readAt, found, rows, next, orders }: ListedFound,
   at: number,
-  order?: ListedOrder,
+  { words, order }: ListedAsk,
 ) {
   const fence = { label: LISTINGS_FENCE, value: randomBytes(8).toString("hex"), at };
   return {
@@ -55,7 +54,9 @@ export function foundListings(
     ...(state === "ready" ? {} : { stale: STALE[state] }),
     ...(order && !orders?.includes(order)
       ? // i18n-exempt: served to the first mate, a model, never shown
-        { order: "How often each was added is not known here yet, so these are newest first." }
+        {
+          order: `How often each was added is not known here yet, so these are ${words.trim() ? "best match" : "newest"} first.`,
+        }
       : {}),
     readAt: readAt === null ? null : new Date(readAt).toISOString(),
     total: found.panel + found.runbook,

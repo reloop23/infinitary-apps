@@ -138,7 +138,7 @@ export type ListedPage = {
 
 /**
  * `adds` holds each item's adds as last read, an item without any left out; null when none ever
- * were, so the most added cannot be told and the newest come first.
+ * were, so the most added cannot be told and they come as if no order were chosen.
  */
 export function searchListed(
   listings: readonly Listing[],
