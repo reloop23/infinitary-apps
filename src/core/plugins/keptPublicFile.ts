@@ -12,7 +12,7 @@ import { z } from "zod";
 
 /** A person waits on some of these reads, so a silent network gives up soon. */
 const READ_TIMEOUT_MS = 10_000;
-/** About twenty thousand listings; an answer past it is no registry file. */
+/** An answer past it is no registry file; scripts/limits-ledger.ts says what the size holds. */
 const FILE_BYTES_CAP = 16 * 1024 * 1024;
 
 /** The name GitHub gives one version of the file, as its `ETag` header writes it. */
