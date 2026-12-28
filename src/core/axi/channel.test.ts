@@ -283,6 +283,27 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(browser.calls.filter((call) => call.op === "inspect")).toEqual([]);
   });
 
+  // Outside request #2029: a stop asked while an open hung answered BUSY.
+  it("runs a stop at once past an open still running, and drops that open's answer", async () => {
+    const channel = await openChannel();
+    const browser = standIn("Members");
+    browser.navigate = () => new Promise<BrowserAnswer>(() => undefined);
+    const granted = channel.grant("task-a", { browser });
+    const limit = { [SHELL_CAP_ENV]: "1500" };
+
+    const open = await shell(granted, ["open", "https://members.example"], limit);
+    expect(decode(open.stdout)).toMatchObject({ running: "open" });
+    const busy = await shell(granted, ["snapshot"], limit);
+    expect(decode(busy.stdout)).toMatchObject({ code: "BUSY" });
+    expect(busy.stdout).toContain("`infinitary-browser-axi stop` ends it now");
+
+    const stop = await shell(granted, ["stop"], limit);
+    expect(stop.exitCode).toBe(0);
+    expect(browser.calls).toEqual([{ op: "close", input: {} }]);
+    const look = await shell(granted, [], limit);
+    expect(look.stdout).not.toContain("earlier:");
+  });
+
   it("keeps the answer of each overlapping command that runs past the shell's limit and reads each back once", async () => {
     // INF-18683: two commands of one tool that both ran past the limit kept
     // one answer, so the first's was lost though it had printed running.

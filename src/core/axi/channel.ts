@@ -278,6 +278,15 @@ const OPS: ReadonlySet<BrowserOp> = new Set([
   "pages",
 ]);
 
+/** The browser operations a stop ends, as `TaskBrowsers.forTask` ends them: an open and a read. */
+const STOP_ENDS: ReadonlySet<string> = new Set<BrowserOp>(["navigate", "inspect", "pages"]);
+
+function stopsBrowser(message: AxiCallMessage): boolean {
+  if (message.op !== "close") return false;
+  const input = message.input as { page?: unknown; withdraw?: unknown } | undefined;
+  return input?.page === undefined && !input?.withdraw;
+}
+
 type Grant = {
   taskId: string;
   keyFile: string;
@@ -289,7 +298,7 @@ type Grant = {
    * integrations command, nor the other way. Overlapping commands can each
    * run past the limit, so one tool can hold several.
    */
-  parked: Map<string, { command: string; work: Promise<OpAnswer> }[]>;
+  parked: Map<string, { command: string; op: AxiCallMessage["op"]; work: Promise<OpAnswer> }[]>;
 };
 
 type Outcome = { exitCode: number; stdout: string };
@@ -850,11 +859,25 @@ export class AxiChannel {
         message.op === "load.own")
         ? `${tool}:${message.command}`
         : tool;
+    // Its stop never waits for an open or a read, whose answer means nothing
+    // once the browser is gone; an action's or a picture's is read back first.
+    if (
+      stopsBrowser(message) &&
+      (grant.parked.get(parkedKey) ?? []).every(({ op }) => STOP_ENDS.has(op))
+    ) {
+      grant.parked.delete(parkedKey);
+    }
     for (;;) {
       const parked = grant.parked.get(parkedKey)?.[0];
       if (!parked) break;
       const settled = await within(parked.work, deadline);
-      if (settled === TIMEOUT) return { kind: "busy", command: parked.command };
+      if (settled === TIMEOUT) {
+        return {
+          kind: "busy",
+          command: parked.command,
+          ...(STOP_ENDS.has(parked.op) ? { ends: true as const } : {}),
+        };
+      }
       // Another later command may have read this one back while both waited:
       // an answer is read back once, so this command takes the next kept one.
       const queue = grant.parked.get(parkedKey);
@@ -922,8 +945,9 @@ export class AxiChannel {
     );
     if (settled === TIMEOUT) {
       const kept = grant.parked.get(parkedKey);
-      if (kept) kept.push({ command: message.command, work });
-      else grant.parked.set(parkedKey, [{ command: message.command, work }]);
+      const parked = { command: message.command, op: message.op, work };
+      if (kept) kept.push(parked);
+      else grant.parked.set(parkedKey, [parked]);
       return { kind: "running", command: message.command };
     }
     return { kind: "answer", answer: settled };
