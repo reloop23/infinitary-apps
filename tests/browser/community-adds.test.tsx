@@ -85,8 +85,13 @@ const ids = (kind: "runbooks" | "panels") =>
   ].map((one) => one.dataset.sharedItem);
 const heading = (kind: "runbooks" | "panels") =>
   document.querySelector(`[data-setting="community-${kind}"] section > :first-child`)?.textContent;
-const factsOf = (id: string) =>
-  document.querySelector(`[data-shared-item="${id}"] [data-shared-facts]`)?.textContent;
+/** What a row says it holds, each its own text, and its adds beside how it stands. */
+const factsOf = (id: string) => [
+  ...[
+    ...(document.querySelector(`[data-shared-item="${id}"] [data-shared-facts]`)?.children ?? []),
+  ].map((one) => one.textContent),
+  document.querySelector(`[data-shared-item="${id}"] [data-shared-adds]`)?.textContent,
+];
 const menu = () => document.querySelector<HTMLSelectElement>("[data-community-order]");
 const orders = () => [...(menu()?.options ?? [])].map(({ text }) => text);
 const NEWEST = ["garden-log", "standup-notes", "study-coach", "receipt-filer"];
@@ -118,11 +123,11 @@ test("Find's Order puts the most added or the last updated first, with each item
   expect(menu()?.value).toBe("newest");
   expect(menu()?.labels[0]?.textContent).toContain("Order");
   expect(orders()).toEqual(["Newest", "Most added", "Recently updated"]);
-  expect(factsOf("study-coach")).toBe("3 skills · 1 card part · 1 panel · 860 adds");
-  expect(factsOf("garden-log")).toBe("1 panel · Fewer than 10 adds");
-  expect(factsOf("standup-notes")).toBe("Fewer than 10 adds");
-  expect(factsOf("receipt-filer")).toBe("1,200 adds");
-  expect(factsOf("build-watch")).toBe("12 adds");
+  expect(factsOf("study-coach")).toEqual(["3 skills", "1 card part", "1 panel", "860 adds"]);
+  expect(factsOf("garden-log")).toEqual(["1 panel", "Fewer than 10 adds"]);
+  expect(factsOf("standup-notes")).toEqual(["Fewer than 10 adds"]);
+  expect(factsOf("receipt-filer")).toEqual(["1,200 adds"]);
+  expect(factsOf("build-watch")).toEqual(["12 adds"]);
 
   // Each order goes to the home's one search; equal totals go newest first.
   const select = (await shown("[data-community-order]")) as HTMLSelectElement;
@@ -163,12 +168,9 @@ test("Find's Order puts the most added or the last updated first, with each item
     await gone("[data-community-item]");
     return read;
   };
-  expect(await opened("study-coach")).toEqual([
-    " · 860 adds",
-    "860, 320 of them in the last 30 days",
-  ]);
-  expect(await opened("build-watch")).toEqual([" · 12 adds", undefined]);
-  expect(await opened("standup-notes")).toEqual([" · Fewer than 10 adds", undefined]);
+  expect(await opened("study-coach")).toEqual(["860 adds", "860, 320 of them in the last 30 days"]);
+  expect(await opened("build-watch")).toEqual(["12 adds", undefined]);
+  expect(await opened("standup-notes")).toEqual(["Fewer than 10 adds", undefined]);
 
   // Mine says how often each shared item was added.
   await userEvent.click(page.getByRole("tab", { name: "Mine", exact: true }));
@@ -181,8 +183,10 @@ test("Find's Order puts the most added or the last updated first, with each item
   list = { ...LISTED, adds: null };
   await openCommunity();
   await expect.poll(orders).toEqual(["Newest", "Recently updated"]);
-  await expect.poll(() => factsOf("study-coach")).toBe("3 skills · 1 card part · 1 panel");
-  expect(factsOf("receipt-filer")).toBeUndefined();
+  await expect
+    .poll(() => factsOf("study-coach"))
+    .toEqual(["3 skills", "1 card part", "1 panel", undefined]);
+  expect(factsOf("receipt-filer")).toEqual([undefined]);
 
   // A home older than the orders answers none, and Find has no menu.
   const { adds: _adds, holds: _holds, ...older } = LISTED;
@@ -190,5 +194,5 @@ test("Find's Order puts the most added or the last updated first, with each item
   await openCommunity();
   await gone("[data-community-order]");
   expect(ids("runbooks")).toEqual(NEWEST);
-  expect(document.querySelector("[data-shared-facts]")).toBeNull();
+  expect(document.querySelector("[data-shared-facts], [data-shared-adds]")).toBeNull();
 });

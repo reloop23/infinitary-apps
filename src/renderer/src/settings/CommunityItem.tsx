@@ -24,8 +24,7 @@ import { Chevron } from "./Chevron";
 import { LINE } from "./CommunityLists";
 import { refusalWords } from "./communityWords";
 import { crewReachWords } from "./crewReachWords";
-import { useListedStands } from "./ListedStands";
-import { addsWords } from "./listedAddsWords";
+import { ListedSide, useListedStands } from "./ListedStands";
 import { FileButtons, useFileReader } from "./RunbookFiles";
 import { ROW_GAP, SectionLabel } from "./settingRows";
 import type { Community } from "./useCommunity";
@@ -141,14 +140,9 @@ export function CommunityItem({
           <h2>
             <bdi>{row?.name ?? item.name}</bdi>
           </h2>
-          {author !== undefined && (
-            <p>
-              {m.communityByAuthor({ author })}
-              {row?.adds && <span data-shared-adds=""> · {addsWords(row.adds)}</span>}
-            </p>
-          )}
+          {author !== undefined && <p>{m.communityByAuthor({ author })}</p>}
         </div>
-        {!gone && stands.control}
+        <ListedSide adds={row?.adds}>{!gone && stands.control}</ListedSide>
       </header>
       {stands.error}
       {row && (

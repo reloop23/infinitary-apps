@@ -75,9 +75,35 @@
 }
 
 .fm-shared-facts {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
   margin-top: var(--space-1);
   color: var(--settings-quiet-fg, var(--fg-3));
+}
+
+/* Its adds beside how it stands, one above the other once they would take half the row. */
+.fm-shared-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-4);
+  max-width: 50%;
+  padding-block: var(--space-2);
+  text-align: end;
+}
+
+.fm-shared-adds {
+  color: var(--settings-quiet-fg, var(--fg-3));
+  font-size: var(--text-sm);
+}
+
+/* As wide as Update, so the adds of every row end on one line. */
+.fm-shared-stands {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 64px;
 }
 
 /* Which kind on one side, the order on the other; on a narrow window one above the other. */
@@ -158,6 +184,10 @@
 
 .fm-item-head > div {
   min-width: 0;
+}
+
+.fm-item-head > .fm-shared-side {
+  padding-block: 0;
 }
 
 .fm-item-head h2 {

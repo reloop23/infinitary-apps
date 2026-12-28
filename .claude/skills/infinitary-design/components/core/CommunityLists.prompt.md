@@ -18,13 +18,14 @@ Under All, runbooks then panels, each a `SectionLabel` over six rows at most: "N
 Another order says so in their place: "Most added runbooks", "Recently updated panels".
 Each row is its own `SettingRow` box, `ROW_GAP` apart.
 A list with more ends in a ghost `sm` Button that says its total, "Show all 2,140 runbooks", which chooses that kind's pill and moves focus to it.
-One kind is one list twenty rows at a time, headed "2,140 runbooks, newest first" "31 runbooks, best match first" or "2,140 runbooks, most added first"; its last button, "Show 20 more", says how many it adds and moves focus to the first new one.
+One kind is one list twenty rows at a time, headed "2,140 runbooks, newest first", "31 runbooks, best match first" or "2,140 runbooks, most added first"; its last button, "Show 20 more", says how many it adds and moves focus to the first new one.
 With words, a list with no match goes; when nothing is left, one quiet line says "Nothing shared matches “{words}”.", or "No runbooks match “{words}”." for one kind.
 
 **A row.**
-Left to right: one button holding a 12 px Lucide chevron-right at `--fg-3`, the name at `--text-base` / 500 over "by {author} · v{version}" in mono `--text-xs`, and the item's line at `--text-sm` / `--fg-2` over one quiet line of facts at the same size, "3 skills · 1 card part · 1,200 adds"; then a secondary `sm` Button "Add".
+Left to right: one button holding a 12 px Lucide chevron-right at `--fg-3`, the name at `--text-base` / 500 over "by {author} · v{version}" in mono `--text-xs`, and the item's line at `--text-sm` / `--fg-2` over what a runbook holds, one quiet line at the same size, "3 skills" and "1 card part", each its own text `--space-4` apart with no mark between them.
+At the other end stands "1,200 adds", quiet at `--text-sm`, then a secondary `sm` Button "Add"; the adds go above the button once the two would take half the row.
 "Mine", "Added" or "Blocked by your organization" stands in place of Add, as a quiet word with no control; "Mine" wins over the others.
-A runbook's facts leave out what it has none of; an item under ten says "Fewer than 10 adds", and one whose totals were never read says nothing of adds.
+That line leaves out what a runbook has none of; an item under ten says "Fewer than 10 adds", and one whose totals were never read says nothing of adds.
 An added item with a newer version listed offers a primary `sm` Button "Update" there instead.
 Why an Add was refused shows under the row as every Settings row shows an error.
 The chevron points at the item's page and never turns.
@@ -34,7 +35,7 @@ It takes the whole section's place, the tab strip included; Back and Esc return 
 Top to bottom, on the section's own ground:
 
 1. A quiet button, a 12 px chevron-left and the tab's name, named "Back to Find"; the page opens with focus on it.
-2. The name at `--text-lg` / 500 over "by {author} · 1,200 adds", with the row's Add, Update or quiet word at the other end.
+2. The name at `--text-lg` / 500 over "by {author}", with the row's adds and its Add, Update or quiet word at the other end.
 3. The item's line at `--text-base`.
 4. "What is in it", then "About", each a `SectionLabel` over one `SettingRow` box holding a two-column list of quiet labels and values, `--space-3` between rows; the label column is at most 168 px.
 5. "More by {author}", a plain list with no box: each item's name at 500, then its line, the first six with a ghost "Show all" after.
