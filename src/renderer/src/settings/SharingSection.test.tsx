@@ -156,7 +156,7 @@ describe("SharingSectionView", () => {
     for (const view of [OFF, ON]) expect(render(view, null)).toContain(line);
     for (const view of [
       { ...ON, diagnosticsDestination: null },
-      { ...ON, diagnosticsLocked: true },
+      { ...ON, diagnosticsLocked: true as const },
       null,
     ])
       expect(render(view, null)).not.toContain("data-sharing-add-count");
