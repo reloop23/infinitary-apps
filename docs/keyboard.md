@@ -626,7 +626,8 @@ A list is one Tab stop, and the arrows move through it, as lists do on a Mac.
 - Settings -> Community's four tabs (`docs/personal-panels.md`,
   "In Community") are the same `TabStrip`,
   one Tab stop before the shown tab's own controls;
-  Shift+Tab from Find's search field reaches it.
+  Shift+Tab from Find's search field reaches it, and Tab from the field reaches **Order**,
+  a native menu: ↑ and ↓ or a first letter pick, as in every other select.
   In Mine, a press on Share or Take back puts focus on the line that says it started, since its buttons go until the task closes.
 - Settings -> Devices' Browsers list (`docs/browser-door.md`) is one stop,
   the Remove of the row last focused or else the first:
