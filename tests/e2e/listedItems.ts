@@ -185,10 +185,12 @@ export async function standInIndex(listings: Listing[], facts: RegistryFacts = {
 /**
  * The add counter on this computer, with every byte it was sent after each request's own address.
  * Diagnostics goes to the same place, which is what lets a run send anything at all; its events are
- * not kept.
+ * only numbered, which says the app is up and sending.
  */
 export async function standInCounter() {
   const adds: { line: string; headers: IncomingHttpHeaders; body: string }[] = [];
+  let events = 0;
+  let answer: number | "silent" = 204;
   const server = createServer((request, response) => {
     let body = "";
     request.setEncoding("utf8");
@@ -196,24 +198,33 @@ export async function standInCounter() {
       body += part;
     });
     request.on("end", () => {
-      if (request.url !== "/api/send")
-        adds.push({
-          line: `${request.method} ${request.url}`,
-          headers: request.headers,
-          body,
-        });
-      response.writeHead(request.url === "/api/send" ? 200 : 204).end();
+      if (request.url === "/api/send") {
+        events += 1;
+        response.writeHead(200).end();
+        return;
+      }
+      adds.push({ line: `${request.method} ${request.url}`, headers: request.headers, body });
+      if (answer !== "silent") response.writeHead(answer).end();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     adds,
+    events: () => events,
+    /** What each count is answered from now on: a status, or nothing at all. */
+    answers: (next: number | "silent") => {
+      answer = next;
+    },
     env: {
       INFINITARY_ADD_COUNTER_URL: `${origin}/v1/adds`,
       INFINITARY_UMAMI_HOST: origin,
       INFINITARY_UMAMI_WEBSITE_ID: "e2e-site",
     },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }

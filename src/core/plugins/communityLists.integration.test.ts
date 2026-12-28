@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import type { ListedFound } from "@shared/listings";
+import type { ListedAdds, ListedFound } from "@shared/listings";
 import { type ManagedPolicy, UNMANAGED } from "@shared/managedPolicy";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -33,6 +33,7 @@ async function community(
     login: () => undefined,
   },
   counted?: CountedAdds,
+  facts: Parameters<typeof communityLists>[0]["facts"] = NO_FACTS,
 ) {
   const desk = authorDesk();
   const h = await listedHarness(desk.dir, {
@@ -41,7 +42,7 @@ async function community(
   });
   const lists = communityLists({
     listings: h.listings,
-    facts: NO_FACTS,
+    facts,
     installer: h.installer,
     records: h.records,
     made,
@@ -370,6 +371,24 @@ describe("Community's lists", () => {
       expect((await lists.view(false)).blocked).toEqual([]);
       expect(await lists.look("tokyo-clock")).toMatchObject({ state: "panel" });
       expect(h.state.fetched[0]?.spec).toBe(`${DESK}#${clock}`);
+    } finally {
+      h.personal.dispose();
+    }
+  });
+
+  // INF-19745's approved plan, part "most-added": Find's Order menu, and "a missing file".
+  it("offers the most added only once the totals were read", async () => {
+    const read = { adds: null as ReadonlyMap<string, ListedAdds> | null };
+    const { h, lists } = await community(undefined, undefined, undefined, {
+      refresh: async () => {},
+      held: async () => ({ ...read, of: () => ({}) }),
+    });
+    try {
+      h.list(listed("panel", "tokyo-clock", [["1.0.0", "a".repeat(40)]]));
+      const offered = async () => (await lists.find({ words: "", read: "newest" })).orders;
+      expect(await offered()).toEqual(["newest", "updated"]);
+      read.adds = new Map([["tokyo-clock", { total: 1200, month: 45 }]]);
+      expect(await offered()).toEqual(["newest", "added", "updated"]);
     } finally {
       h.personal.dispose();
     }
