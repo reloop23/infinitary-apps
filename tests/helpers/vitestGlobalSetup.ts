@@ -87,7 +87,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   }
   // Before the workers start, once for all of them, and inside the run's place, since the generators
   // take a minute of a processor or more (docs/testing/phone-files.md).
-  if (!phoneFilesWhole() && readPhoneFiles(paths))
+  if (!process.env.PHONE_TRACE_OUT && !phoneFilesWhole() && readPhoneFiles(paths))
     writePhoneFiles(undefined, "inherit", { unlessWhole: true });
   // Set only once the place is taken: a run started again as its hold's program inherits this environment.
   process.env[OWNED] = "1";

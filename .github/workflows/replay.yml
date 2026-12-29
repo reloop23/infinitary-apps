@@ -19,7 +19,7 @@ concurrency:
 jobs:
   replay-gate:
     name: Manual request · First mate replay checks
-    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').ci || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     # The path every crewmate works under (journeys.yml says why).
     defaults:
       run:
@@ -94,11 +94,116 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
-      - run: pnpm replay:gate
+      - name: No phone file is written in this checkout
+        run: |
+          test ! -e .phone-files
+          test "$(node scripts/phone-files.ts --list | tr '\0' '\n' | wc -l)" = 0
+          test ! -e "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneContract.generated.swift"
+          test ! -e "android/kit/src/main/kotlin/com/getinfinitary/kit/PhoneContract.generated.kt"
+          echo "none written"
+      - name: The changed test alone
+        run: pnpm exec vitest run --project unit src/renderer/src/plugins/reads/phoneReads.test.ts
+      - name: Fails when one phone's contract drops a push a read hears
+        run: |
+          for file in "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneContract.generated.swift" "android/kit/src/main/kotlin/com/getinfinitary/kit/PhoneContract.generated.kt"; do
+            cp "$file" "$RUNNER_TEMP/kept"
+            node -e '
+              const fs = require("fs"), file = process.argv[1];
+              const lines = fs.readFileSync(file, "utf8").split("\n");
+              const from = lines.findIndex((l) => l.includes("readPushes"));
+              const at = lines.findIndex((l, i) => i > from && l.trim().startsWith("\"tasks.board\""));
+              const next = lines[at].replace(/"inf:cards"(, )?/, "");
+              if (next === lines[at]) throw new Error("no inf:cards push on " + lines[at]);
+              console.log("was " + lines[at].trim()); console.log("now " + next.trim());
+              lines[at] = next; fs.writeFileSync(file, lines.join("\n"));
+            ' "$file"
+            if pnpm exec vitest run --project unit src/renderer/src/plugins/reads/phoneReads.test.ts; then echo "::error::passed on a broken contract"; exit 1; fi
+            cp "$RUNNER_TEMP/kept" "$file"
+          done
+      - name: The changed test alone, restored
+        run: pnpm exec vitest run --project unit src/renderer/src/plugins/reads/phoneReads.test.ts
+
+  trace:
+    name: Manual request · Phone file touches (${{ matrix.tests }} ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tests: unit, projects: "--project pure --project unit --project unit-isolated", shard: "1/3", part: 1 }
+          - { tests: unit, projects: "--project pure --project unit --project unit-isolated", shard: "2/3", part: 2 }
+          - { tests: unit, projects: "--project pure --project unit --project unit-isolated", shard: "3/3", part: 3 }
+          - { tests: integration, projects: "--project integration", shard: "1/3", part: 1 }
+          - { tests: integration, projects: "--project integration", shard: "2/3", part: 2 }
+          - { tests: integration, projects: "--project integration", shard: "3/3", part: 3 }
+          - { tests: browser, projects: "--project browser", shard: "1/3", part: 1 }
+          - { tests: browser, projects: "--project browser", shard: "2/3", part: 2 }
+          - { tests: browser, projects: "--project browser", shard: "3/3", part: 3 }
+          - { tests: probe, projects: "--project probe", shard: "1/1", part: 1 }
+    defaults:
+      run:
+        working-directory: Application Support/firstmate
+    steps:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: *replay-gate-checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *replay-gate-checkout
+      - uses: ./Application Support/firstmate/.github/actions/pnpm
+        with:
+          working-directory: Application Support/firstmate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+          cache-dependency-path: Application Support/firstmate/pnpm-lock.yaml
+      - uses: ./Application Support/firstmate/.github/actions/node-headers
+      - uses: ./Application Support/firstmate/.github/actions/electron-download
+        with:
+          working-directory: Application Support/firstmate
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - uses: ./Application Support/firstmate/.github/actions/browser-chromium
+        with:
+          working-directory: Application Support/firstmate
+      - uses: ./Application Support/firstmate/.github/actions/linux-test-tools
+        with:
+          working-directory: Application Support/firstmate
+      - name: Every touch of a phone file by ${{ matrix.tests }}
+        env:
+          PROJECTS: ${{ matrix.projects }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          test ! -e .phone-files
+          mkdir -p "$RUNNER_TEMP/trace"
+          cp trace.cjs "$RUNNER_TEMP/trace.cjs"
+          export PHONE_TRACE_ROOT="$PWD" PHONE_TRACE_OUT="$RUNNER_TEMP/trace/touches.jsonl"
+          PHONE_TRACE_GLOBS="$(node -e 'import("./scripts/phone-files.ts").then((m) => console.log(JSON.stringify(m.PHONE_FILES)))')"
+          export PHONE_TRACE_GLOBS INFINITARY_TEST_TIMING_FILE="$RUNNER_TEMP/trace/report.json"
+          touch "$PHONE_TRACE_OUT"
+          NODE_OPTIONS="--require=$RUNNER_TEMP/trace.cjs" node -e 'require("fs").existsSync("ios/Infinitary/InfinitaryApp/CardAssets/probe")'
+          grep -c CardAssets/probe "$PHONE_TRACE_OUT"
+          NODE_OPTIONS="--require=$RUNNER_TEMP/trace.cjs" pnpm exec vitest run $PROJECTS --shard="$SHARD" || true
+          node scripts/phone-files.ts --list | tr '\0' '\n' > "$RUNNER_TEMP/trace/written.txt"
+        timeout-minutes: 60
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: replay-report
-          path: Application Support/firstmate/replay-report.json
-          if-no-files-found: ignore
-          retention-days: 14
+          name: trace-${{ matrix.tests }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/trace
+          retention-days: 1
