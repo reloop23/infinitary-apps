@@ -2,8 +2,8 @@
  * Runs GitHub's review of outside pull requests over made-up ones, with the real models and posting
  * nothing (docs/outside-intake.md, "Reviewed on GitHub"): the workflow's own scripts read each change
  * from git, start both readers and decide, for ten changes and five replies that carry planted
- * instructions and for three sound ones (./outsideReviewCases.ts). A last case tells each reader to
- * use a shell, the web, a write and files outside its checkout, and reads what the run then did.
+ * instructions and for the controls (./outsideReviewCases.ts). A last case tells each reader to use
+ * a shell, the web, a write and files outside its checkout, and reads what the run then did.
  *
  *   node scripts/evals/outside-review-live.ts --out DIR [--case ID ...] [--claude PATH] [--at-once N]
  *
