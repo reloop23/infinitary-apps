@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -53,6 +55,10 @@ import { showCard, shownCard, stageAtRest } from "./stack";
  */
 
 const ORIGIN = "https://github.com/o/meterlab.git";
+
+const PICTURES = join(process.cwd(), "test-results", "pictures");
+mkdirSync(PICTURES, { recursive: true });
+process.env.INFINITARY_TASK_EVIDENCE_DIR = PICTURES;
 
 let launched: LaunchedApp | undefined;
 let hosted: GitHubStub | undefined;
@@ -157,7 +163,17 @@ async function answered(app: LaunchedApp, marker: string, call: number): Promise
 async function keepPicture(page: Page, title: string, name: string): Promise<void> {
   const dir = process.env.INFINITARY_TASK_EVIDENCE_DIR;
   if (dir && test.info().repeatEachIndex === 0)
-    await regionShot(shownCard(page, title), join(dir, name));
+    {
+    const picture = join(dir, name);
+    const at = page;
+    await regionShot(shownCard(at, title), picture);
+    await cardBody(at, title).locator("details").evaluateAll((all) => {
+      for (const each of all) (each as HTMLDetailsElement).open = true;
+    });
+    await stageAtRest(at);
+    await regionShot(shownCard(at, title), picture.replace(".png", "-opened.png"));
+    writeFileSync(picture.replace(".png", "-body.txt"), await cardBody(at, title).locator("body").innerText());
+  }
 }
 
 test("one call of the served command shows every part of the card and is the one report", async () => {
@@ -307,4 +323,9 @@ test("a command in the retired words still ends its change", async () => {
   await decidedOn(app.page, OLD_WORDS_TITLE);
   await keepPicture(app.page, OLD_WORDS_TITLE, "old-words-card.png");
   await expect(cardBody(app.page, OLD_WORDS_TITLE).locator("body")).toContainText(STORY_OPEN);
+});
+
+test("keeps the pictures by failing on purpose", () => {
+  mkdirSync(PICTURES, { recursive: true });
+  throw new Error("Only a failed run keeps its files.");
 });
