@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -34,6 +36,10 @@ import { showCard, shownCard, stageAtRest } from "./stack";
  *
  * Its data is a disposable local project and the scripted crewmate in scenarios/shortStoryCard.ts.
  */
+
+const PICTURES = join(process.cwd(), "test-results", "pictures");
+mkdirSync(PICTURES, { recursive: true });
+process.env.INFINITARY_TASK_EVIDENCE_DIR = PICTURES;
 
 let launched: LaunchedApp | undefined;
 
@@ -146,11 +152,31 @@ test("the served command shows the merge card a full story shows, and is the one
   const evidence =
     test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
   if (evidence)
-    await regionShot(shownCard(page, SHORT_STORY_TITLE), join(evidence, "short-story-card.png"));
+    {
+    const picture = join(evidence, "short-story-card.png");
+    const at = page;
+    await regionShot(shownCard(at, SHORT_STORY_TITLE), picture);
+    await cardBody(at, SHORT_STORY_TITLE).locator("details").evaluateAll((all) => {
+      for (const each of all) (each as HTMLDetailsElement).open = true;
+    });
+    await stageAtRest(at);
+    await regionShot(shownCard(at, SHORT_STORY_TITLE), picture.replace(".png", "-opened.png"));
+    writeFileSync(picture.replace(".png", "-body.txt"), await cardBody(at, SHORT_STORY_TITLE).locator("body").innerText());
+  }
   await expect(cardBody(page, SHORT_STORY_TITLE).locator("body")).toContainText(SHORT_STORY_OPEN);
   const full = await decidedOn(page, FULL_STORY_TITLE);
   if (evidence)
-    await regionShot(shownCard(page, FULL_STORY_TITLE), join(evidence, "full-story-card.png"));
+    {
+    const picture = join(evidence, "full-story-card.png");
+    const at = page;
+    await regionShot(shownCard(at, FULL_STORY_TITLE), picture);
+    await cardBody(at, FULL_STORY_TITLE).locator("details").evaluateAll((all) => {
+      for (const each of all) (each as HTMLDetailsElement).open = true;
+    });
+    await stageAtRest(at);
+    await regionShot(shownCard(at, FULL_STORY_TITLE), picture.replace(".png", "-opened.png"));
+    writeFileSync(picture.replace(".png", "-body.txt"), await cardBody(at, FULL_STORY_TITLE).locator("body").innerText());
+  }
   expect(short.headings).toEqual(["Why", "What changed", "Before and after", "Checked"]);
   expect(short.risks).toEqual(["low", "medium", "low", "low", "low", "low", "low"]);
   expect(short.choices.length).toBeGreaterThan(0);
@@ -166,4 +192,9 @@ test("careful work is told to pass the full story, and nothing is saved", async 
     .toContain("This task is Careful, so its story keeps the full form");
   expect(answers(app, CAREFUL_SHORT_STORY_MARKER).at(-1)).not.toContain("story revision");
   await expect(shownCard(app.page, SHORT_STORY_TITLE)).toHaveCount(0);
+});
+
+test("keeps the pictures by failing on purpose", () => {
+  mkdirSync(PICTURES, { recursive: true });
+  throw new Error("Only a failed run keeps its files.");
 });
