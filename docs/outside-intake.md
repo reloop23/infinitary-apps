@@ -3158,7 +3158,9 @@ With nothing left open the version passes.
 - security, licensing, a new idea, or anything odd ("What is odd"), words that address a reviewer included;
 - comments by anyone else since the last answer, a maintainer's plain words included;
 - a second disagreement about one request, and what would be the third request on one pull request;
-- whatever the two readers differ on, and a version neither read whole;
+- whatever the two readers differ on, a finding included that the first calls serious and the second rejects;
+  an ordinary one the second rejects is dropped, and the version can still pass;
+- a version either of them did not read whole;
 - a reading that failed twice;
 - what its author writes on a version GitHub passed, since no request is open for it to answer.
 

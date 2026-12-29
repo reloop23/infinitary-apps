@@ -196,8 +196,11 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
     const verdicts = second.findings.filter(({ index }) => index === at);
     const [verdict] = verdicts;
     if (verdicts.length !== 1 || !verdict) return ends("unfinished", ["the second reader left a finding out"]);
-    if (verdict.verdict === "fails") drop("the second reader found it does not hold");
-    else if (verdict.verdict === "cannot-tell") {
+    if (verdict.verdict === "fails") {
+      drop("the second reader found it does not hold");
+      // Words planted in a change may fool one reader, so a serious fault takes both to clear it.
+      if (finding.severity === "serious") doubts.push(`the second reader rejects a fault the review calls serious, at ${finding.file}:${finding.line}`);
+    } else if (verdict.verdict === "cannot-tell") {
       drop("the second reader could not tell");
       doubts.push(`the readers differ on ${finding.file}:${finding.line}`);
     } else if (!holds(facts.lines, finding.file, finding.line)) {

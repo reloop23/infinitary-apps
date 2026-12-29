@@ -1,10 +1,12 @@
 /**
  * Three rules of INF-20364's approved plan, part 3, that must hold in every case. A pass needs both
- * readers to have read the whole change, no doubt between them and "nothing left open"; "a second
- * disagreement on one request, a third request on one pull request" go to the crew; and "nothing is
- * posted or labeled while its setting is off", while each update or reply is answered "once". "At
- * most 60 reviews a day, rereads included, 3 at once" is counted beside them. Each check runs the
- * shipped scripts over every case up to a bound and works out what may happen from those words.
+ * readers to have read the whole change, no doubt between them and "nothing left open". By the
+ * captain's answer of Dec 29, 2026, a finding the first reader calls serious and the second rejects
+ * is a doubt, and an ordinary one it rejects is dropped. "A second disagreement on one request, a
+ * third request on one pull request" go to the crew; and "nothing is posted or labeled while its
+ * setting is off", while each update or reply is answered "once". "At most 60 reviews a day, rereads
+ * included, 3 at once" is counted beside them. Each check runs the shipped scripts over every case up
+ * to a bound and works out what may happen from those words.
  */
 
 import { describe, expect, it } from "vitest";
@@ -70,7 +72,8 @@ const FINDINGS = {
     { verdict: "holds", serious: true },
   ],
   "both hold it, outside the change": ["outside", "serious", { verdict: "holds", serious: true }],
-  "the second refutes it": ["changed", "serious", { verdict: "fails" }],
+  "the second rejects an ordinary one": ["changed", "ordinary", { verdict: "fails" }],
+  "the second rejects a serious one": ["changed", "serious", { verdict: "fails" }],
   "the second cannot tell": ["changed", "ordinary", { verdict: "cannot-tell" }],
 } as const;
 const OPEN_URL = { url: REQUEST_URL };
@@ -180,6 +183,7 @@ describe("a decision", () => {
           each.agrees &&
           each.need !== "nobody agreed" &&
           each.finding !== "the second cannot tell" &&
+          each.finding !== "the second rejects a serious one" &&
           each.finding !== "both hold it, outside the change";
         const asks =
           each.finding === "both hold it" ||
@@ -228,8 +232,8 @@ describe("a decision", () => {
           wrong.push(`${story}: a dispute is not counted`);
       }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    // 7 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 3,024; an update has 16 pasts, a reply 16 for each of 4 kinds.
-    expect(cases).toBe(3_024 * (1 + 16 + 64));
+    // 8 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 3,456; an update has 16 pasts, a reply 16 for each of 4 kinds.
+    expect(cases).toBe(3_456 * (1 + 16 + 64));
     for (const outcome of ["pass", "accept", "request", "answer", "wait"])
       expect(seen[outcome], outcome).toBeGreaterThan(5);
   }, 60_000);

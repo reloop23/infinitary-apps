@@ -582,7 +582,7 @@ describe("what the script decides", () => {
     ]);
   });
 
-  it("drops a finding the second reader refutes, and hands over one it doubts or one outside the change", () => {
+  it("drops an ordinary finding the second reader rejects, and hands over a serious one, one it doubts or one outside the change", () => {
     const with1 = (finding: object, check: object) =>
       decideOn({
         facts: facts(),
@@ -591,6 +591,12 @@ describe("what the script decides", () => {
       });
     expect(with1({}, { verdict: "fails" })).toMatchObject({
       outcome: "pass",
+      dropped: [{ line: 41 }],
+    });
+    // The captain's answer to this change's review, Dec 29, 2026.
+    expect(with1({ severity: "serious" }, { verdict: "fails" })).toMatchObject({
+      outcome: "crew",
+      why: [expect.stringContaining(`${FILE}:41`)],
       dropped: [{ line: 41 }],
     });
     expect(with1({}, { verdict: "cannot-tell" }).outcome).toBe("crew");
