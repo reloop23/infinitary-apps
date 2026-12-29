@@ -12,8 +12,7 @@ import { expectRailsDrawn } from "./rails";
 import { setThemeViaSettings } from "./theme";
 
 const OUT = process.env.SHOT_DIR ?? "zz-shots";
-const LOG =
-  "/Users/kunchen/Library/Application Support/infinitary/crewmates/a8540964/temp/strip-shots.log";
+const LOG = `${OUT}/strip-shots.log`;
 const log = (line: string) => appendFileSync(LOG, `${line}\n`);
 const PATCH = "tests/e2e/zz-strip.patch";
 
