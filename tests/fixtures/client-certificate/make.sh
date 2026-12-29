@@ -4,6 +4,9 @@
 # signed the site's, so Chromium on Linux, given a home holding it, has a
 # certificate the site takes. pkcs11.txt is left out because it names the
 # folder it was made in; Chromium makes its own.
+# Use tools of NSS 3.90 to 3.101: later ones keep trust as PKCS#11 3.2 trust
+# objects, which the NSS an LTS Linux carries does not read, so Chromium there
+# would refuse the site's own certificate before any question.
 set -eu
 nss=$1
 cd "$(dirname "$0")"
@@ -35,4 +38,6 @@ cp "$work/site.p12" site.p12
 "$nss/certutil" -A -d "sql:$work" -n authority -t CT,C,C -i ca.pem
 "$nss/pk12util" -i "$work/person.p12" -d "sql:$work" -W ""
 cp "$work/cert9.db" "$work/key4.db" .
+# An older trust object's class is 0xCE534353 (CKO_NSS_TRUST), a later one's 0x0B.
+[ "$(sqlite3 cert9.db "select count(*) from nssPublic where hex(a0) = 'CE534353'")" = 1 ]
 chmod 644 ca.pem site.p12 cert9.db key4.db
