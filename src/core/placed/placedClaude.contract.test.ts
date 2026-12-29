@@ -19,6 +19,7 @@ import {
   describeSessionContract,
   startContractApi,
 } from "../../../tests/helpers/sessionContract";
+import { steppedOutbox } from "../../../tests/helpers/steppedOutbox";
 import { runningCalls } from "../../renderer/src/cards/crewmateState";
 import { PROTOCOL_VERSION } from "../../shared/ipc";
 import {
@@ -30,6 +31,7 @@ import {
 import { changesWithout } from "../connection/contractChanges";
 import { createCrewmateTranscriptResolver } from "../observe/transcriptSource";
 import { crewmateSessionSpec } from "../orchestrator/crewSession";
+import type { OutboxTransportFactory } from "../helper/outboxWriter";
 import { crewmateSessionsDir } from "../paths";
 import type { SessionEvent } from "../session/session";
 import { boundTool } from "../session/tools";
@@ -54,6 +56,31 @@ const STAGED_PLAIN = [
   "tools-plugin/hooks/hooks.json",
   "tools-plugin/hooks/register.js",
 ].map((name) => expect.stringMatching(new RegExp(`^staged/[^/]+/${name.replaceAll(".", "\\.")}$`)));
+
+/** The computer's outbox written on this thread, a file a turn, each word heard a turn later. */
+function writtenHere(): OutboxTransportFactory {
+  const stepped = steppedOutbox();
+  let asked = false;
+  const again = () => {
+    if (asked) return;
+    asked = true;
+    setImmediate(() => {
+      asked = false;
+      stepped.hearAll();
+      if (stepped.write() || stepped.unheard() > 0) again();
+    });
+  };
+  return (news, lost) => {
+    const inner = stepped.factory(news, lost);
+    return {
+      send: (order) => {
+        inner.send(order);
+        again();
+      },
+      close: () => inner.close(),
+    };
+  };
+}
 
 /** Read once, before any case spies on it: a second spy would wrap the first. */
 const recordCopy = RecordCopy.prototype.copy;
@@ -743,6 +770,7 @@ it("reads a placed Claude record's own files once per check however many calls i
     now: () => now,
     schedule,
     changes: BEFORE_1997,
+    outbox: writtenHere(),
   });
   const { tasks, paths, devices } = world.placement;
   // The working copy's own skills, which the session stages beside its record there.
@@ -874,6 +902,7 @@ async function homeReadsOverOneStep(calls: number) {
     now: () => now,
     schedule,
     changes: BEFORE_1997,
+    outbox: writtenHere(),
   });
   const { tasks, paths, devices } = world.placement;
   // The working copy's own skills, which the session stages beside its record there.
