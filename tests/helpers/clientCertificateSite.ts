@@ -3,7 +3,7 @@ import { createServer } from "node:https";
 import { join } from "node:path";
 import type { TLSSocket } from "node:tls";
 
-const FIXTURE = join(__dirname, "../fixtures/client-certificate");
+const FIXTURE = join(import.meta.dirname, "../fixtures/client-certificate");
 
 /**
  * A site on this computer that opens only for a client certificate
