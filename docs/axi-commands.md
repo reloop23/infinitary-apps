@@ -91,8 +91,9 @@ if not,
 it refuses with `BUSY` and does not run either,
 but for the browser's `stop`:
 behind an open or a read still running it runs at once,
-ending it,
-and that command's answer is dropped.
+ending it and any command waiting behind it,
+and those commands' answers are dropped;
+an action or a picture that finished is read back first.
 A browser command's refusal only because the captain held the browser, or was asked to (`held` on the answer, set where `BrowserControl.held` makes it), did nothing, so it is never served: the next command runs in its place and reads who holds the browser now, so a command kept while the captain took control never answers after Return control that he still holds it.
 The bare browser command never refuses: any other kept refusal it reads goes under `earlier:` above a fresh look at the page.
 The bare command is the way to look again, so an action is never sent twice.

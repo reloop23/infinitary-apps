@@ -123,7 +123,8 @@ export type {
  * reach (each browser's own connection guard, `connectionGuard.ts`), what
  * the crewmate reads (`outline.ts`), and every refusal's words. One command
  * runs at a time per task, each within a bound, so a stuck page answers in
- * words rather than holding the crewmate's turn. Its owners each hold one
+ * words rather than holding the crewmate's turn; its stop alone goes ahead
+ * (`crewmateTurns.ts`). Its owners each hold one
  * typed view of it (`BrowsersCore`, `browserRecord.ts`): the crewmate's
  * commands (`crewmateCommands.ts`), its actions on a page
  * (`pageActions.ts`), the signed-in sites it allows and the kept profile
@@ -274,7 +275,7 @@ export class TaskBrowsers {
   private readonly viewSizes = new Map<string, { sink: BrowserFrameSink; size: TaskBrowserSize }>();
   /** Browsers with a resize waiting: it takes the newest size when it runs. */
   private readonly resizing = new WeakSet<Browser>();
-  /** One command at a time per task, in the order they came. */
+  /** One command at a time per task, in the order they came but for a stop that ends the running one. */
   private readonly queues = new Queues<string>();
   /** What each task's crewmate asked and has not been answered, so its stop can end it. */
   private readonly turns = new CrewmateTurns();

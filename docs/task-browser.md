@@ -49,6 +49,10 @@ The refused task is remembered on that computer until it opens a browser or clos
 A browser still starting holds its room, so two opens racing for the last one never both get it, and a start that fails gives its room back and wakes the waiting crewmates as a stop does.
 The app's quit wakes nobody, and a task that moved to another computer forgets its refusal on this one, so it is not woken for room here, even after it moves back.
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
+The crewmate's `stop` alone goes ahead:
+it ends an open or a read still running and every command waiting,
+lets an action or a picture already begun finish first,
+and never overtakes a step of the captain's (`CrewmateTurns`, `src/core/browser/crewmateTurns.ts`).
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.
 It composes its parts over one typed core (`BrowsersCore`,
@@ -1878,7 +1882,7 @@ a click that began finishes first,
 and a browser the captain took stays.
 `certificateAsk.test.ts` holds how the guard hears a request for a client certificate,
 over each order of records Chrome showed,
-however their bytes arrive split,
+however either side's bytes arrive split,
 and through the real guard to a site that asks.
 `chromeEngine.clientCertificate.integration.test.ts` and `tests/e2e/task-browser-client-certificate.spec.ts` open such a site in the installed Chrome and the built-in engine on Linux,
 whose home holds a stand-in certificate the site takes (`tests/helpers/clientCertificateSite.ts`):
