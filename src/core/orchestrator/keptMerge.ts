@@ -233,7 +233,7 @@ export class KeptMerge {
       this.approvals.endAuthorization(
         taskId,
         "invalidated",
-        recheck?.ends ?? said("mergeDirectionInvalidated"),
+        recheck?.ends ?? saidPart("mergeDirectionInvalidated"),
         {
           newerVersion: recheck?.newerVersion,
           // A newer version gets its own card; this one is still the version on offer.
