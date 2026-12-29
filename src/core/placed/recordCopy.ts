@@ -116,8 +116,10 @@ export class RecordCopy {
    */
   awaitsAnyResult(callIds: ReadonlySet<string>): boolean {
     if (callIds.size === 0) return false;
-    this.readCalls();
-    for (const id of callIds) if (this.calls.has(id) && !this.results.has(id)) return true;
+    for (const id of callIds) {
+      this.readCalls();
+      if (this.calls.has(id) && !this.results.has(id)) return true;
+    }
     return false;
   }
 

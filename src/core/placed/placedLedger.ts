@@ -538,7 +538,6 @@ export class PlacedLedger {
     const calls = this.read();
     // A later answer's sync can finish first: this one takes its place in
     // keep order now, as its line does in the file, and is answered once synced.
-    for (const _ of calls) existsSync(this.callLog.file);
     if (!calls.has(line.callId)) calls.set(line.callId, undefined);
     this.keeping.add(line.callId);
     const log = this.callLog;
