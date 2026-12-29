@@ -43,7 +43,7 @@ const workflow = loadYamlFile(".github/workflows/outside-review.yml") as {
 };
 const jobs = Object.entries(workflow.jobs);
 const TOKEN = "CLAUDE_CODE_OAUTH_TOKEN";
-const AGENTS = { review: "reviewer", second: "confirmer" };
+const AGENTS = { review: "reviewer", second: "confirmer" } as const;
 
 describe("the workflow that reviews outside pull requests", () => {
   it("starts on a timer and by hand, one run at a time, never on a pull request's event", () => {
@@ -103,7 +103,7 @@ describe("the workflow that reviews outside pull requests", () => {
 
   it("gives both readers file reads inside the checkout and nothing else", () => {
     for (const role of Object.values(AGENTS)) {
-      const { tools, model } = ROLES[role]!;
+      const { tools, model } = ROLES[role];
       expect(tools).toEqual(["Read", "Glob", "Grep"]);
       expect(model).toBe("claude-opus-5-5");
       const { allow, deny } = settingsFor(role, "/work/checkout").permissions;
