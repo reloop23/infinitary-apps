@@ -134,7 +134,7 @@ function outcomeOf(
       : answered && options === "same" && !ids.some((id) => added.includes(id))
         ? "kept"
         : "unsaid";
-  if (newIds.includes(entry.pick))
+  if (newIds.includes(entry.pick) && entry.pick === "never")
     return { ...facts, lead: "option-picked", answer: optionAnswer([entry.pick]) };
   if (entry.pick !== recommendedThen)
     return {
