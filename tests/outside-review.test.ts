@@ -604,7 +604,7 @@ describe("what the script decides", () => {
     expect(with1({ file: "src/core/other.ts" }, {}).outcome).toBe("crew");
   });
 
-  it("asks nothing new about a line already read unless both call it serious", () => {
+  it("asks nothing new about a line already read unless both call it serious, and hands it over when one does", () => {
     const update = (
       line: number,
       severity: "serious" | "ordinary",
@@ -618,7 +618,9 @@ describe("what the script decides", () => {
       }).outcome;
     expect(update(51, "ordinary", false)).toBe("request");
     expect(update(41, "ordinary", false)).toBe("pass");
-    expect(update(41, "serious", false)).toBe("pass");
+    // The captain's answer of Dec 29, 2026: a serious fault needs both readers to clear it.
+    expect(update(41, "serious", false)).toBe("crew");
+    expect(update(41, "ordinary", true)).toBe("crew");
     expect(update(41, "serious", true)).toBe("request");
     // The review of this change: with the last read version unknown, a confirmed fault passed.
     expect(update(41, "ordinary", false, null)).toBe("request");

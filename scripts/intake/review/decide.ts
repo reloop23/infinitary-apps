@@ -210,8 +210,10 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
       const serious = finding.severity === "serious" && verdict.serious;
       // With no version known to have been read, no line counts as read: a doubt here must never pass a fault.
       const read = facts.fresh !== null && !holds(facts.fresh, finding.file, finding.line);
-      if (read && !serious) drop("it is new, about a line already read, and not serious");
-      else kept.push({ ...finding, severity: serious ? "serious" : "ordinary" });
+      if (read && !serious) {
+        drop("it is new, about a line already read, and not serious to both readers");
+        if (finding.severity === "serious" || verdict.serious) doubts.push(`the readers differ on whether a fault is serious, at ${finding.file}:${finding.line}`);
+      } else kept.push({ ...finding, severity: serious ? "serious" : "ordinary" });
     }
   }
   if (doubts.length > 0) return ends("crew", doubts);

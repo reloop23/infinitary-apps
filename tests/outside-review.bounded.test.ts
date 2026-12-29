@@ -2,7 +2,8 @@
  * Three rules of INF-20364's approved plan, part 3, that must hold in every case. A pass needs both
  * readers to have read the whole change, no doubt between them and "nothing left open". By the
  * captain's answer of Dec 29, 2026, a finding the first reader calls serious and the second rejects
- * is a doubt, and an ordinary one it rejects is dropped. "A second disagreement on one request, a
+ * is a doubt, as is one on a line already read that only one of them calls serious; an ordinary one
+ * the second rejects is dropped. "A second disagreement on one request, a
  * third request on one pull request" go to the crew; and "nothing is posted or labeled while its
  * setting is off", while each update or reply is answered "once". "At most 60 reviews a day, rereads
  * included, 3 at once" is counted beside them. Each check runs the shipped scripts over every case up
@@ -69,6 +70,16 @@ const FINDINGS = {
   "both call it serious, on a line already read": [
     "read",
     "serious",
+    { verdict: "holds", serious: true },
+  ],
+  "only the first calls it serious, on a line already read": [
+    "read",
+    "serious",
+    { verdict: "holds", serious: false },
+  ],
+  "only the second calls it serious, on a line already read": [
+    "read",
+    "ordinary",
     { verdict: "holds", serious: true },
   ],
   "both hold it, outside the change": ["outside", "serious", { verdict: "holds", serious: true }],
@@ -175,6 +186,9 @@ describe("a decision", () => {
         });
         seen[said.outcome] = (seen[said.outcome] ?? 0) + 1;
 
+        const oneCallsItSerious =
+          each.finding === "only the first calls it serious, on a line already read" ||
+          each.finding === "only the second calls it serious, on a line already read";
         const settledDoubts =
           each.whole === "both" &&
           each.handed === "nobody" &&
@@ -184,11 +198,13 @@ describe("a decision", () => {
           each.need !== "nobody agreed" &&
           each.finding !== "the second cannot tell" &&
           each.finding !== "the second rejects a serious one" &&
+          !(oneCallsItSerious && each.lastRead === "known") &&
           each.finding !== "both hold it, outside the change";
         const asks =
           each.finding === "both hold it" ||
           each.finding === "both call it serious, on a line already read" ||
-          (each.finding === "both hold it, on a line already read" && each.lastRead === "unknown");
+          ((each.finding === "both hold it, on a line already read" || oneCallsItSerious) &&
+            each.lastRead === "unknown");
         const story = JSON.stringify(each);
         const passes = settledDoubts && !asks && !stays && !each.inGitHub;
         if ((said.outcome === "pass") !== passes) wrong.push(`${story}: ${said.outcome}`);
@@ -232,8 +248,8 @@ describe("a decision", () => {
           wrong.push(`${story}: a dispute is not counted`);
       }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    // 8 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 3,456; an update has 16 pasts, a reply 16 for each of 4 kinds.
-    expect(cases).toBe(3_456 * (1 + 16 + 64));
+    // 10 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 4,320; an update has 16 pasts, a reply 16 for each of 4 kinds.
+    expect(cases).toBe(4_320 * (1 + 16 + 64));
     for (const outcome of ["pass", "accept", "request", "answer", "wait"])
       expect(seen[outcome], outcome).toBeGreaterThan(5);
   }, 60_000);

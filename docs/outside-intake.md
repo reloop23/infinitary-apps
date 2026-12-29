@@ -3141,7 +3141,8 @@ A need is agreed when the pull request does what an open issue labeled `accepted
 A version whose need is not agreed is the crew's whatever its code is like.
 
 **An update** is read against each request still open, GitHub's or the crew's, and each is met, open or withdrawn.
-Nothing new is asked about a line already read unless both readers call it serious.
+Nothing new is asked about a line already read unless both readers call it serious;
+when only one of them does, the crew gets the version.
 A line counts as already read when it stood in the version GitHub's last review or a pass of the crew's names;
 the crew's requests name none, so after one alone the whole change is new.
 A request counts until a pass, or a later answer of the crew's that asks for nothing, settles it.
