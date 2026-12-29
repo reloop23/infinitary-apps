@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { appendFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { SavedSignIn } from "@shared/taskBrowser";
 import { z } from "zod";
@@ -28,7 +29,14 @@ import type { HostCookie } from "../host";
  *
  * A file from before, a copy of a site's cookies and page storage (version
  * 1), retires: it is deleted unread the first time the list meets it.
+ *
+ * Beside the entries, one text file names every site the kept profile showed
+ * (`shown`), for Remove: an engine keeps what a site stored inside another
+ * site's page apart, and Chrome never tells whose page that was.
  */
+
+/** How the kept profile showed a site: on a page of its own, or only in a frame of another's. */
+export type ShownAs = "page" | "frame";
 
 export type SignedInSite = {
   site: string;
@@ -164,7 +172,17 @@ export function coversSite(record: SignedInSite, site: string): boolean {
   );
 }
 
+/**
+ * A file of the sites shown. Each computer's has a name of its own, so where
+ * a first mate's move brings one beside another both stay and both are read.
+ */
+const SHOWN_FILE = /^shown-.+\.txt$/;
+
 export class WebSignIns {
+  /** The sites this run showed, and its reads and writes of their files, one after the other. */
+  private readonly shownNow = new Map<string, ShownAs>();
+  private shownWork: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly root: string,
     private readonly now: () => number = Date.now,
@@ -290,6 +308,73 @@ export class WebSignIns {
     const record = this.get(site);
     rmSync(this.fileFor(signInSite(site)), { force: true });
     return record;
+  }
+
+  /**
+   * The kept profile is about to load a document of `site`, as a page or in a
+   * page's frame. It stays named past its entry's Remove, since another
+   * site's storage may lie under its pages, until `forgetShown`.
+   */
+  shown(site: string, as: ShownAs): void {
+    const key = signInSite(site);
+    const before = this.shownNow.get(key);
+    if (before === as || before === "page") return;
+    this.shownNow.set(key, as);
+    // A disk that takes no write now is given these names again with the next site's.
+    this.shownWork = this.shownWork.then(() => this.writeShown()).catch(() => {});
+  }
+
+  /** Every site the kept profile showed since it was last emptied, a page's own rather than a frame's where it was both. */
+  async shownSites(): Promise<Map<string, ShownAs>> {
+    await this.shownWork;
+    const sites = await this.readShown();
+    for (const [site, as] of this.shownNow) if (sites.get(site) !== "page") sites.set(site, as);
+    return sites;
+  }
+
+  /** The kept profile was emptied: nothing any site stored is left in it. */
+  async forgetShown(): Promise<void> {
+    this.shownNow.clear();
+    const removal = this.shownWork.then(async () => {
+      for (const file of await this.shownFiles()) await rm(join(this.root, file), { force: true });
+    });
+    this.shownWork = removal.catch(() => {});
+    await removal;
+  }
+
+  private async writeShown(): Promise<void> {
+    const kept = await this.readShown();
+    const lines = [...this.shownNow]
+      .filter(([site, as]) => kept.get(site) !== "page" && kept.get(site) !== as)
+      .map(([site, as]) => `\n${as} ${site}`);
+    if (lines.length === 0) return;
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    // A line break leads each line, so one a crash cut short never spoils the next.
+    await appendFile(
+      join(this.root, (await this.shownFiles())[0] ?? `shown-${randomUUID()}.txt`),
+      lines.join(""),
+      { mode: 0o600 },
+    );
+  }
+
+  private async readShown(): Promise<Map<string, ShownAs>> {
+    const sites = new Map<string, ShownAs>();
+    for (const file of await this.shownFiles()) {
+      for (const line of (await readFile(join(this.root, file), "utf8")).split("\n")) {
+        const [, as, site] = /^(page|frame) (\S+)$/.exec(line) ?? [];
+        if (site && sites.get(site) !== "page") sites.set(site, as as ShownAs);
+      }
+    }
+    return sites;
+  }
+
+  /** None where the folder was never made. */
+  private async shownFiles(): Promise<string[]> {
+    const names = await readdir(this.root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    return names.filter((name) => SHOWN_FILE.test(name)).sort();
   }
 
   private read(file: string): SignedInSite | undefined {

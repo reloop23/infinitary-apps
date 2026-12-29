@@ -21,6 +21,7 @@ import {
   siteOf,
 } from "./browserRecord";
 import { browserCommand } from "./commandWords";
+import type { PageRequest } from "./destinations";
 import {
   cookiesOfSite,
   coversSite,
@@ -49,6 +50,9 @@ export type SignInStore = Pick<
   | "remove"
   | "markFailed"
   | "allowAutomatic"
+  | "shown"
+  | "shownSites"
+  | "forgetShown"
 >;
 
 /** Whether an address is a web page's, whose site an allowance names. */
@@ -302,6 +306,15 @@ export class SavedSignInGrants {
   }
 
   /**
+   * A page or a frame the kept profile is about to load, whoever drives it:
+   * Remove finds by this what its site keeps inside other sites' pages.
+   */
+  shownKept(request: PageRequest): void {
+    if (!isWebAddress(request.url)) return;
+    this.core.options.signIns?.shown(siteOf(request.url), request.topLevel ? "page" : "frame");
+  }
+
+  /**
    * Where the crewmate's own open of `url` loads (docs/task-browser.md,
    * "Signed-in sites"): out of the kept profile for a site its task may not
    * use there, into it for one it may - one it was given, or one whose rule
@@ -546,8 +559,9 @@ export class SavedSignInGrants {
    * unless its remaining grants allow the address (a browser the captain holds
    * waits for Return control), and the kept profile signs out of it - its
    * cookies, and its own origins' page storage, with those of the sign-in pages
-   * it passed through and the names under it task browsers opened, where no
-   * other entry names them; each affected crewmate is told on its next command.
+   * it passed through and the names under it the profile showed, where no other
+   * entry names them, on their own pages and inside any other site's; each
+   * affected crewmate is told on its next command.
    */
   async remove(site: string): Promise<TaskBrowserCommandResult> {
     const key = signInSite(site);
@@ -607,9 +621,16 @@ export class SavedSignInGrants {
     ];
     let failed = false;
     try {
+      const shown = [...((await store?.shownSites()) ?? [])];
+      const under = shown
+        .map(([one]) => one)
+        .filter((one) => !others.has(one) && sites.some((site) => namesPage(site, one)));
+      const pages = shown.filter(([, as]) => as === "page").map(([one]) => one);
       await this.core.options.host.kept?.forget(
         (cookies) => sites.flatMap((one) => cookiesOfSite(cookies, one)),
-        sites.flatMap(siteOrigins),
+        [...new Set([...sites, ...under])].flatMap(siteOrigins),
+        // The entries' own names too: their pages may have been open before this list was kept.
+        [...new Set([...pages, ...others, ...sites])].flatMap(siteOrigins),
       );
     } catch {
       failed = true;
@@ -661,6 +682,7 @@ export class SavedSignInGrants {
     let failed = false;
     try {
       await this.core.options.host.kept?.forgetAll();
+      await store?.forgetShown();
     } catch {
       failed = true;
     }

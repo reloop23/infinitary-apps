@@ -206,6 +206,61 @@ ${PROBE}`,
   "/app-form": `<!doctype html><title>App form</title><form method="post" action="/app-sent"><button>Send</button></form>`,
 };
 
+/** Every kind of page storage a site's page can fill, as `storesAt` names them in what a page says it holds. */
+export const PAGE_STORAGE = "localStorage indexedDB caches files";
+
+/**
+ * A page that keeps something in each kind of page storage, or only looks,
+ * with a frame of each of `frames` doing the same, `depth` frames deep.
+ */
+export const storesAt = (
+  host: string,
+  act: "keeps" | "looks",
+  frames: readonly string[] = [],
+  depth = 1,
+): string => `http://${host}:${site.port}/stores?act=${act}&depth=${depth}&frames=${frames}`;
+
+/** Each document of such a page tells the site what it holds, under its host and those of the pages around it. */
+function storesPage(query: URLSearchParams): string {
+  const frames = (query.get("frames") ?? "").split(",").filter(Boolean);
+  const depth = Number(query.get("depth"));
+  const act = query.get("act") === "keeps" ? "keeps" : "looks";
+  return `<!doctype html><title>Stores</title><script type="module">
+const files = () => navigator.storage.getDirectory();
+const kinds = {
+  localStorage: [() => localStorage.setItem("session", "sam"), () => localStorage.getItem("session")],
+  indexedDB: [() => new Promise((done, failed) => { const ask = indexedDB.open("session"); ask.onsuccess = () => { ask.result.close(); done(); }; ask.onerror = failed; }), async () => (await indexedDB.databases()).length],
+  caches: [() => caches.open("session"), () => caches.has("session")],
+  files: [async () => (await files()).getFileHandle("session", { create: true }), async () => { for await (const name of (await files()).keys()) return name; }],
+};
+if (${act === "keeps"}) for (const [keep] of Object.values(kinds)) await keep();
+const holds = [];
+for (const [name, [, held]] of Object.entries(kinds)) if (await held()) holds.push(name);
+const hosts = [location.origin, ...location.ancestorOrigins].map((origin) => new URL(origin).hostname);
+await fetch("/holds?" + new URLSearchParams({ where: hosts.join(" in "), what: holds.join(" ") }));
+</script>${depth > 0 ? frames.map((host) => `<iframe src="${storesAt(host, act, frames, depth - 1).replaceAll("&", "&amp;")}"></iframe>`).join("") : ""}`;
+}
+
+/** What every document of such a page said it holds, once all `count` have: "frame in page" to the kinds. */
+export async function holdings(
+  open: (url: string) => Promise<unknown>,
+  url: string,
+  count: number,
+): Promise<Record<string, string>> {
+  seen.length = 0;
+  await open(url);
+  return until(() => {
+    const said = seen.filter(({ path }) => path.startsWith("/holds?"));
+    if (said.length < count) return undefined;
+    return Object.fromEntries(
+      said.map(({ path }) => {
+        const query = new URL(path, url).searchParams;
+        return [query.get("where") ?? "", query.get("what") ?? ""];
+      }),
+    );
+  });
+}
+
 function serve(request: IncomingMessage, response: ServerResponse): void {
   const path = (request.url ?? "/").replace(/^https?:\/\/[^/]+/, "");
   seen.push({ path, headers: request.headers });
@@ -269,6 +324,11 @@ function serve(request: IncomingMessage, response: ServerResponse): void {
         : {}),
     });
     response.end("<!doctype html><title>Embedded</title><p>embedded</p>");
+    return;
+  }
+  if (path.startsWith("/stores?")) {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(storesPage(new URL(path, local("/")).searchParams));
     return;
   }
   if (path === "/sent") {

@@ -49,8 +49,8 @@ function serve(folder: string) {
 function onThisComputer(
   options: { signIns?: WebSignIns; keptPages?: KeptPages; session?: string } = {},
 ) {
-  const signIns =
-    options.signIns ?? new WebSignIns(scratchDir("infinitary-web-sign-ins-"), () => 1_000);
+  const root = scratchDir("infinitary-web-sign-ins-");
+  const signIns = options.signIns ?? new WebSignIns(root, () => 1_000);
   return {
     ...harness({
       signIns,
@@ -60,6 +60,7 @@ function onThisComputer(
       ...(options.session ? { session: options.session } : {}),
     }),
     signIns,
+    root,
   };
 }
 
@@ -291,5 +292,90 @@ describe("a task keeps the sign-ins it may use until the captain stops its brows
     closed.browsers.closeTask("t2");
     await third.navigate({ url: DEVELOPER });
     expect(closed.browsers.fact("t2")).not.toHaveProperty("saved");
+  });
+});
+
+// INF-21959: Remove said a site was signed out while what it had stored inside
+// another site's page stayed, so a frame of it there was still signed in.
+describe("what a removed site kept inside other sites' pages", () => {
+  const CLUB = "https://club.example";
+  const WIDGET = "https://widget.club.example";
+  const SHOP = "https://shop.example";
+  const NEWS = "https://news.example";
+
+  /** t1's kept browser shows the shop's page with the club's widget in it, then the news page. */
+  async function shownInKept(h: ReturnType<typeof onThisComputer>) {
+    h.signIns.record("club.example", { automatic: true });
+    h.signIns.record("shop.example", { automatic: true });
+    h.signIns.record("news.example", { automatic: true });
+    const browser = h.browsers.forTask("t1");
+    for (const url of [SHOP, NEWS]) {
+      // The open of a site the task was not given yet leaves the kept profile, and the next enters it by the rule.
+      await browser.navigate({ url });
+      await browser.navigate({ url });
+      const page = h.pages.at(-1) as FakePage;
+      expect(page.opened.kept).toBe(true);
+      expect(page.opened.allow({ url: `${WIDGET}/me`, topLevel: false, frame: true })).toBe(true);
+    }
+    // The shop's own entry goes, so only what the profile showed still names its page.
+    await h.browsers.removeSavedSignIn("shop.example");
+    h.kept.embedded = [
+      [CLUB, SHOP],
+      [WIDGET, SHOP],
+      [WIDGET, NEWS],
+      [NEWS, SHOP],
+      [SHOP, NEWS],
+    ];
+    h.kept.store.put(WIDGET, { token: "sam" });
+    h.kept.store.put(NEWS, { token: "sam" });
+  }
+
+  const LEFT = [
+    [NEWS, SHOP],
+    [SHOP, NEWS],
+  ];
+
+  it("goes with Remove for every page the profile showed, from names it showed only in a frame too", async () => {
+    const h = onThisComputer();
+    await shownInKept(h);
+    expect(await h.browsers.removeSavedSignIn("club.example")).toEqual({ ok: true });
+    expect(h.kept.embedded).toEqual(LEFT);
+    expect([...h.kept.store.origins.keys()]).toEqual([NEWS]);
+  });
+
+  it("goes after a restart as well", async () => {
+    const before = onThisComputer();
+    await shownInKept(before);
+    before.browsers.closeAll();
+    const after = onThisComputer({ signIns: new WebSignIns(before.root), session: "run-2" });
+    after.kept.embedded = before.kept.embedded;
+    expect(await after.browsers.removeSavedSignIn("club.example")).toEqual({ ok: true });
+    expect(after.kept.embedded).toEqual(LEFT);
+  });
+
+  it("stays where another entry names it", async () => {
+    const h = onThisComputer();
+    await shownInKept(h);
+    h.signIns.record("news.example", { automatic: true, via: ["widget.club.example"] });
+    expect(await h.browsers.removeSavedSignIn("club.example")).toEqual({ ok: true });
+    expect(h.kept.embedded).toEqual([[WIDGET, SHOP], [WIDGET, NEWS], ...LEFT]);
+    expect([...h.kept.store.origins.keys()]).toEqual([WIDGET, NEWS]);
+  });
+
+  it("is looked for only where the kept profile showed a page, and from nowhere once Remove all emptied it", async () => {
+    const h = onThisComputer();
+    const own = h.browsers.forTask("t1");
+    await own.navigate({ url: SHOP });
+    expect((h.pages.at(-1) as FakePage).opened.kept).toBeUndefined();
+    expect([...(await h.signIns.shownSites())]).toEqual([]);
+    const kept = onThisComputer();
+    await shownInKept(kept);
+    expect([...(await kept.signIns.shownSites())].sort()).toEqual([
+      ["news.example", "page"],
+      ["shop.example", "page"],
+      ["widget.club.example", "frame"],
+    ]);
+    expect(await kept.browsers.removeAllSavedSignIns()).toEqual({ ok: true });
+    expect([...(await kept.signIns.shownSites())]).toEqual([]);
   });
 });

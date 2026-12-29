@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { englishOf } from "@shared/i18n/said";
 import type { TaskBrowserField } from "@shared/taskBrowser";
+import { afterAll } from "vitest";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
 import type { BrowserNode } from "../../src/core/browser/outline";
@@ -44,6 +45,16 @@ import { scratchDir } from "./scratchDirs";
  */
 
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** The lists of signed-in sites the stand-ins were given. */
+const lists = new Set<WebSignIns>();
+
+// A list writes the sites its pages showed after the page's load has begun, so
+// each finishes before the file's scratch folders go, or it would make its own again.
+afterAll(async () => {
+  for (const list of lists) await list.shownSites();
+  lists.clear();
+});
 
 /** The picture a crewmate's capture answers with: the stand-in page's PNG, as it travels. */
 export const PICTURE = { data: Buffer.from(PNG).toString("base64"), mimeType: "image/png" };
@@ -429,6 +440,7 @@ export function harness(
     timer?: TaskBrowsersOptions["timer"];
   } = {},
 ) {
+  if (options.signIns) lists.add(options.signIns);
   const pages: FakePage[] = [];
   const notes: string[] = [];
   const changes: string[] = [];
@@ -450,9 +462,11 @@ export function harness(
   const kept: {
     cookies: FakeJar;
     store: FakeStore;
+    /** What sites stored inside other sites' pages: the storing origin, then the page's. */
+    embedded: [string, string][];
     /** Set to hold Remove all's emptying, as a real profile takes time, or to make it fail. */
     emptying?: () => Promise<void>;
-  } = { cookies: new FakeJar(), store: new FakeStore() };
+  } = { cookies: new FakeJar(), store: new FakeStore(), embedded: [] };
   const host: HostTaskBrowser = {
     open: async (input) => {
       unsignedAtOpen.push(guards.some((guard) => guard.unsigned.some((window) => window.open)));
@@ -467,14 +481,19 @@ export function harness(
     ...(options.chooseFiles ? { chooseFiles: options.chooseFiles } : {}),
     ...(options.openApp ? { openApp: options.openApp } : {}),
     kept: {
-      forget: async (pick, origins) => {
+      forget: async (pick, origins, shownIn) => {
         await kept.cookies.remove(pick(kept.cookies.cookies));
         for (const origin of origins) kept.store.origins.delete(origin);
+        // As Chrome does, which clears what a site kept in a page only for a page it is told of.
+        kept.embedded = kept.embedded.filter(
+          ([origin, page]) => !(origins.includes(origin) && shownIn.includes(page)),
+        );
       },
       forgetAll: async () => {
         await kept.emptying?.();
         await kept.cookies.remove([...kept.cookies.cookies]);
         kept.store.origins.clear();
+        kept.embedded = [];
       },
     },
   };
