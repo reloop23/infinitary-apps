@@ -7,8 +7,8 @@ import {
   listedHoldsSchema,
   listingCommitSchema,
   listingSchema,
-  newestListed,
 } from "@shared/listings";
+import { newestListed } from "@shared/newestListed";
 import { z } from "zod";
 import { KeptPublicFile } from "./keptPublicFile";
 import { LISTINGS_REFRESH_MS } from "./listingIndex";
