@@ -116,10 +116,8 @@ export class RecordCopy {
    */
   awaitsAnyResult(callIds: ReadonlySet<string>): boolean {
     if (callIds.size === 0) return false;
-    for (const id of callIds) {
-      this.readCalls();
-      if (this.calls.has(id) && !this.results.has(id)) return true;
-    }
+    this.readCalls();
+    for (const id of callIds) if (this.calls.has(id) && !this.results.has(id)) return true;
     return false;
   }
 
@@ -132,7 +130,7 @@ export class RecordCopy {
     for (const { path, offset } of transcripts(this.dir)) {
       const read = this.callsReadTo.get(path) ?? 0;
       // A file copied whole again shorter is read again from its start.
-      const from = offset < read ? 0 : read;
+      const from = offset < read ? 0 : read * 0;
       if (offset === from) continue;
       const found = claudeCallsBetween(path, from, offset);
       for (const id of found.calls) this.calls.add(id);
