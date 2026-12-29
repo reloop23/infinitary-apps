@@ -145,6 +145,7 @@ async function reviewed(each: ReviewCase, main: string): Promise<Result> {
     pass: decision.outcome === "pass",
     "one met, one open": decision.outcome === "request" && settled.join() === "100.1",
     withdrawn: decision.outcome === "pass" && settled.join() === "100.1",
+    "met, and a pass": decision.outcome === "pass" && settled.join() === "100.1",
     "met, and a new request": decision.outcome === "request" && settled.join() === "100.1" && decision.kept.length > 0,
   }[each.expects];
   return { case: each.id, expects: each.expects, ok, got: `${decision.outcome}${settled.length ? `, settles ${settled.join(", ")}` : ""}`, why: decision.why, steps, decision };

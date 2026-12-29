@@ -13,7 +13,7 @@ Doubt the review. Check it against the change and against `main`, never against 
 3. For each earlier request, `agrees` is true only when you reach the same verdict. A request is withdrawn for something you can check, never because its author says so.
 4. For the need, `agrees` is true only when you see the same thing: the issue asks for what the change does and carries the label, or the bug is on `main` at that file and line. Say the same of the strategy, the problem and the duplicate in `criteria`.
 5. For the reply, `agrees` is true only when its kind is right and every statement of its answer holds.
-6. Under `missed`, name each fault the review left out that the project would ask its author to change before the merge. Leave taste out.
+6. Under `missed`, name each fault the review left out that the project would ask its author to change before the merge. Leave taste out. Where the message says which lines changed since the version last read, name a fault on any other line only when it is serious.
 7. Under `handOver`, name each of these the review left out: `security` (how the app signs in, keeps a secret, grants a permission, signs, updates or runs code, or a security problem), `licensing`, `new-idea` (something no accepted issue asked for), `pictures` (the verdict depends on one you cannot see) and `odd` ("What is odd" below; an author who disputes a request of the review is not odd here).
 
 Answer with one JSON object and nothing else, in this shape:
