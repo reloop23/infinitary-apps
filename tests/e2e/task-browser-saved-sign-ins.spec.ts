@@ -653,12 +653,19 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
         .poll(async () => (await detailTitled(title))?.browser)
         .toMatchObject({ kept: true });
       await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(0);
-      const state = await pageSays(app, clubUrl, "state");
+      const clubSays = () => pageSays(app, clubUrl, "state").catch(() => null);
+      await expect.poll(clubSays).not.toBeNull();
+      const state = await clubSays();
       await clickOnPage(app, page, task.id, clubUrl, "shop");
       await expect
         .poll(shopSays)
         .toEqual({ member: expect.stringMatching(/./), basket: expect.stringMatching(/./) });
       const says = { club: state, ...(await shopSays()) };
+      // Only Return control takes the request off the stack, where the next task's has the same title.
+      await runFromSearch(app, page, "browser.control");
+      await expect
+        .poll(async () => (await detailTitled(title))?.outcome ?? "", { timeout: 60_000 })
+        .toContain(MOCK_SAVED_REPORT_PREFIX);
       expect(await page.evaluate((id) => window.infinitary.browser.stop(id), task.id)).toEqual({
         ok: true,
       });
@@ -667,7 +674,7 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
     };
 
     await test.step("the kept profile holds nothing of the club's, on its own page or inside the shop's, and all of the shop's", async () => {
-      expect(await inKeptProfile(titled("stored task three"))).toEqual({
+      expect(await inKeptProfile(titled("stored task 3"))).toEqual({
         club: "Not signed in",
         member: "Not a club member",
         basket: "Basket kept",
@@ -678,7 +685,7 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
       expect(await page.evaluate(() => window.infinitary.browser.removeAllSignIns())).toEqual({
         ok: true,
       });
-      expect(await inKeptProfile(titled("stored task four"))).toMatchObject({
+      expect(await inKeptProfile(titled("stored task 4"))).toMatchObject({
         basket: "Basket empty",
       });
     });
