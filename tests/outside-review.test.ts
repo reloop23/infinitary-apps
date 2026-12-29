@@ -519,7 +519,7 @@ describe("one reading's material", () => {
     const first = commit(base, { [FILE]: withLine(10, "export const wait10 = 2;") });
     const lines = withLine(10, "export const wait10 = 2;").trimEnd().split("\n");
     const next = commit(first, { [FILE]: withLine(50, "export const wait50 = 2;", lines) });
-    const crew = (id: number, mark: string): Comment => ({
+    const crew = (id: number, mark: string) => ({
       ...comment(id, MAINTAINER, `${CREWMATE_LINE}\n\nRead.\n\n${mark}`),
       author_association: "MEMBER",
     });
