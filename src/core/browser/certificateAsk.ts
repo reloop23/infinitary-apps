@@ -18,28 +18,28 @@ const CHANGE_CIPHER_SPEC = 20;
 const HANDSHAKE = 22;
 const APPLICATION_DATA = 23;
 const CLIENT_HELLO = 1;
-/** A record's type, version and length, then its message's type and length. */
-const HEAD_BYTES = 9;
 const RECORD_HEADER_BYTES = 5;
+/** A message's type and length, which follow its record's header. */
+const MESSAGE_HEADER_BYTES = 4;
 
-/**
- * Reads one connection's record headers, never what it carries, and says
- * whether its browser would leave it as one asked for a certificate: its last
- * record is a hello and the server answered that with a handshake. A hello
- * sent after the page's request, as a TLS 1.2 server that asks for a
- * certificate for one address has it do, is encrypted: it is a handshake
- * record right after application data, which no other message is.
- */
-export class HelloWatch {
+/** One side's records, whose bytes a pipe cuts anywhere: each one's type, length and first bytes. */
+class Records {
   private readonly head: number[] = [];
   /** Bytes of the current record still to pass. */
   private left = 0;
-  private last: number | undefined;
-  private hello = false;
-  private answer: number | undefined;
-  private tls = true;
+  tls = true;
 
-  sent(chunk: Uint8Array): void {
+  constructor(
+    private readonly peek: number,
+    private readonly each: (type: number, length: number, message: readonly number[]) => void,
+  ) {}
+
+  /** Whether no record's header is still arriving. */
+  get between(): boolean {
+    return this.head.length === 0;
+  }
+
+  read(chunk: Uint8Array): void {
     let at = 0;
     while (this.tls && at < chunk.length) {
       if (this.left > 0) {
@@ -54,15 +54,6 @@ export class HelloWatch {
     }
   }
 
-  answered(chunk: Uint8Array): void {
-    if (this.hello && this.answer === undefined) this.answer = chunk[0];
-  }
-
-  /** Whether a browser that ends the connection now was asked for a certificate. */
-  get asked(): boolean {
-    return this.tls && this.hello && this.answer === HANDSHAKE && this.head.length === 0;
-  }
-
   private readHead(): void {
     if (this.head.length < RECORD_HEADER_BYTES) return;
     const [type, , , high, low] = this.head as [number, number, number, number, number];
@@ -71,15 +62,51 @@ export class HelloWatch {
       return;
     }
     const length = high * 256 + low;
-    if (this.head.length < Math.min(HEAD_BYTES, RECORD_HEADER_BYTES + length)) return;
+    if (this.head.length < RECORD_HEADER_BYTES + Math.min(this.peek, length)) return;
     const message = this.head.slice(RECORD_HEADER_BYTES);
-    this.hello =
-      type === HANDSHAKE &&
-      (this.last === APPLICATION_DATA || (message.length === 4 && isHello(message, length)));
-    this.answer = undefined;
-    this.last = type;
     this.left = length - message.length;
     this.head.length = 0;
+    this.each(type, length, message);
+  }
+}
+
+/**
+ * Reads one connection's record headers, never what it carries, and says
+ * whether its browser would leave it as one asked for a certificate: its last
+ * record is a hello and the server answered that with a handshake. A hello
+ * sent after the page's request, as a TLS 1.2 server that asks for a
+ * certificate for one address has it do, is encrypted: it is a handshake
+ * record right after application data, which no other message is.
+ */
+export class HelloWatch {
+  private last: number | undefined;
+  private hello = false;
+  private answer: number | undefined;
+  private readonly browser = new Records(MESSAGE_HEADER_BYTES, (type, length, message) => {
+    this.hello =
+      type === HANDSHAKE &&
+      (this.last === APPLICATION_DATA ||
+        (message.length === MESSAGE_HEADER_BYTES && isHello(message, length)));
+    this.answer = undefined;
+    this.last = type;
+  });
+  // A server that asks for a second hello follows that with a change of
+  // cipher, which can arrive after the hello it asked for and answers nothing.
+  private readonly server = new Records(0, (type) => {
+    if (this.hello && type !== CHANGE_CIPHER_SPEC) this.answer ??= type;
+  });
+
+  sent(chunk: Uint8Array): void {
+    this.browser.read(chunk);
+  }
+
+  answered(chunk: Uint8Array): void {
+    this.server.read(chunk);
+  }
+
+  /** Whether a browser that ends the connection now was asked for a certificate. */
+  get asked(): boolean {
+    return this.browser.tls && this.hello && this.answer === HANDSHAKE && this.browser.between;
   }
 }
 

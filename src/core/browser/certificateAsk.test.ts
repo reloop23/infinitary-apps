@@ -36,16 +36,29 @@ const HELLO = record(22, 60, 1);
 const FINISHED = Buffer.concat([record(20, 1, 1), record(23, 53)]);
 const REQUEST = record(23, 90);
 
+/** A server's ask for a second hello, and the change of cipher it sends right after. */
+const AGAIN = Buffer.concat([record(22, 88, 2), record(20, 1, 1)]);
+
 /** What each side sent in turn before the browser ended the connection. */
 const CONNECTIONS: Record<string, { turns: [Buffer, Buffer][]; asked: boolean }> = {
   "asked in the handshake": { turns: [[HELLO, record(22, 122, 2)]], asked: true },
-  "asked after a second hello": {
-    turns: [
-      [HELLO, record(22, 88, 2)],
-      [Buffer.concat([record(20, 1, 1), HELLO]), record(22, 122, 2)],
-    ],
-    asked: true,
-  },
+  // The browser sends its second hello without waiting for the change of
+  // cipher, so any part of that can arrive after it.
+  ...Object.fromEntries(
+    [0, 1, 2, 3, 4, 5, 6].map((late) => [
+      `asked after a second hello, ${late} bytes of the first answer late`,
+      {
+        turns: [
+          [HELLO, AGAIN.subarray(0, AGAIN.length - late)],
+          [
+            Buffer.concat([record(20, 1, 1), HELLO]),
+            Buffer.concat([AGAIN.subarray(AGAIN.length - late), record(22, 122, 2)]),
+          ],
+        ] as [Buffer, Buffer][],
+        asked: true,
+      },
+    ]),
+  ),
   "asked for one address, over TLS 1.2": {
     turns: [
       [HELLO, record(22, 80, 2)],
@@ -85,29 +98,29 @@ const CONNECTIONS: Record<string, { turns: [Buffer, Buffer][]; asked: boolean }>
 };
 
 describe("a connection asked for a client certificate", () => {
-  // The rule: the reading is the same however the bytes of a connection arrive
+  // The rule: the reading is the same however the bytes of either side arrive
   // split, since a pipe cuts them anywhere.
   it.each(Object.entries(CONNECTIONS))(
     "bounded check: reads one %s the same at every two cuts",
     (_name, { turns, asked }) => {
-      const sent = turns.map(([browser]) => browser);
-      const total = sent.reduce((sum, bytes) => sum + bytes.length, 0);
+      const total = turns.flat().reduce((sum, bytes) => sum + bytes.length, 0);
       const wrong: [number, number][] = [];
       for (let first = 0; first <= total; first += 1) {
         for (let second = first; second <= total; second += 1) {
           const watch = new HelloWatch();
           let at = 0;
-          for (const [browser, server] of turns) {
-            const cuts = [first - at, second - at, browser.length]
-              .map((cut) => Math.max(0, Math.min(browser.length, cut)))
-              .sort((a, b) => a - b);
+          const pass = (bytes: Buffer, read: (part: Buffer) => void) => {
             let from = 0;
-            for (const cut of cuts) {
-              if (cut > from) watch.sent(browser.subarray(from, cut));
-              from = cut;
+            for (const cut of [first - at, second - at, bytes.length]) {
+              const to = Math.min(bytes.length, cut);
+              if (to > from) read(bytes.subarray(from, to));
+              from = Math.max(from, to);
             }
-            at += browser.length;
-            if (server.length > 0) watch.answered(server);
+            at += bytes.length;
+          };
+          for (const [browser, server] of turns) {
+            pass(browser, (part) => watch.sent(part));
+            pass(server, (part) => watch.answered(part));
           }
           if (watch.asked !== asked) wrong.push([first, second]);
         }
