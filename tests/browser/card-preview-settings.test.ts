@@ -93,6 +93,7 @@ async function preview(
   { held = false }: { held?: boolean } = {},
 ) {
   const heard: Heard[] = [];
+  let born: unknown;
   const frame = document.createElement("iframe");
   frame.name = FRAME;
   frame.title = FRAME;
@@ -105,7 +106,8 @@ async function preview(
     const data = event.data as Heard & { document?: unknown };
     heard.push(data);
     if (data.type === "ready") {
-      post({ type: "initialize", document: data.document });
+      born = data.document;
+      post({ type: "initialize", document: born });
       post({ type: "form", fill });
     }
   });
@@ -150,8 +152,14 @@ async function preview(
     reading: () => heard.findLast((message) => message.type === "answers"),
     fill: (answers: FrameAnswer[]) => post({ type: "fill", answers }),
     show: () => post({ type: "activate" }),
+    /** A key the captain pressed outside the page, which the window hands it as `message`. */
+    key: (message: object) => post({ document: born, ...message }),
+    focus: () => frame.focus(),
   };
 }
+
+/** The settings the newest reading names as the page's own. */
+const pageSet = (body: { reading: () => Heard | undefined }) => body.reading()?.pageSet ?? [];
 
 test("another window's preview setting moves the preview's own controls, and a press sends what it shows", async () => {
   const body = await preview(dial("sets"), null);
@@ -247,7 +255,6 @@ test("a setting another window changed while the preview was prepared off screen
 // phone". The window knows which values are the page's own from what the page says of them (`pageSet`).
 test("a preview's setting reads as the page's own until the captain moves it, however the page set it", async () => {
   const click = (selector: string) => commands.clickInFrame(FRAME, selector, { x: 0.5, y: 0.5 });
-  const pageSet = (body: { reading: () => Heard | undefined }) => body.reading()?.pageSet ?? [];
 
   // Section: what the page stages as it opens, with no draft or one it cannot show, is its own.
   const stubborn = await preview(dial("none"), [look(70)]);
@@ -288,6 +295,42 @@ test("a preview's setting reads as the page's own until the captain moves it, ho
   await userEvent.keyboard("x");
   await expect.poll(units).toEqual(["turns"]);
   expect(pageSet(late)).toEqual(["look"]);
+});
+
+// "Every feature works from the keyboard" (AGENTS.md): a setting moved with a key the window hands the page is the
+// captain's as much as one moved with a press inside it. The page makes that press itself, so the browser does not
+// mark it as a person's.
+test("a preview setting moved with the card cursor, or a movement command's key, reads as the captain's own", async () => {
+  const cursor = await preview(
+    `${dial("sets")}
+    document.getElementById("steep").onclick = () => { tilt.value = "60"; stage(); };`,
+    null,
+    `<p><button id="steep" type="button">Steep</button></p>${BODY}`,
+  );
+  expect(pageSet(cursor)).toEqual(["look"]);
+  cursor.key({ type: "visual", on: true, mode: "cursor", top: 0 });
+  await expect
+    .poll(() => inFrame(() => document.querySelector("[data-inf-cursor]")?.textContent))
+    .toBe("S");
+  cursor.key({ type: "cursor-key", key: "Enter" });
+  await expect.poll(shown).toBe("60°");
+  expect(await cursor.press()).toEqual({ tiltDeg: 60, label: "" });
+  expect(pageSet(cursor)).toEqual([]);
+
+  const command = await preview(
+    `${dial("sets")}
+    const angle = document.getElementById("angle");
+    angle.onchange = () => { tilt.value = angle.value; stage(); };`,
+    null,
+    `<label>Angle <select id="angle"><option>16</option><option>35</option></select></label>${BODY}`,
+  );
+  expect(pageSet(command)).toEqual(["look"]);
+  command.focus();
+  await inFrame(() => document.getElementById("angle")?.focus());
+  command.key({ type: "move", key: "ArrowDown" });
+  await expect.poll(shown).toBe("35°");
+  expect(await command.press()).toEqual({ tiltDeg: 35, label: "" });
+  expect(pageSet(command)).toEqual([]);
 });
 
 // INF-8777: a playable card can ask a question without turning its preview settings into steps.

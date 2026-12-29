@@ -98,8 +98,9 @@ import { READ_VALUE_DECODER } from "./readTransfer";
  *   `inf-expanded` event (docs/card-authoring.md, "A part full screen").
  * - `inf.stage(name, value, apply?)` - a JSON snapshot staged under a name
  *   beside the body's own form (inline decisions, contract 4.22). It joins
- *   the form's answers, the card's unsent draft included, and is submitted
- *   only with them. `apply(value)` sets the preview's own controls to a
+ *   the form's answers and is submitted only with them; the card's unsent
+ *   draft takes it once the captain moves it, never as the page staged it
+ *   by itself. `apply(value)` sets the preview's own controls to a
  *   snapshot, as the captain would; the bridge calls it for another
  *   window's setting and one restored at the body's birth, and sends only
  *   what the preview stages back, so a preview that gave none, or whose
@@ -1161,4 +1162,4 @@ ${FRAME_KEYBOARD_SCRIPT}
  * to the script moves it: re-pin it in the same change, or
  * frameBridgeHash.test.ts fails and every frame's CSP blocks the script.
  */
-export const FRAME_BRIDGE_SHA256 = "sha256-ng85j8V9Dim0SRTtPqFZ1ODAjDcC/wqNjqawQAhlNAE=";
+export const FRAME_BRIDGE_SHA256 = "sha256-n2zT967ILkkfmOB3FtyzZU2IzUOcWvHidrgnaOvGc/0=";
