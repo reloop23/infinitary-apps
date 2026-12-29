@@ -903,6 +903,29 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { read: pass },
     },
   })),
+  // GitHub's review of outside pull requests (outside-review.yml, docs/outside-intake.md
+  // "Reviewed on GitHub"): its timer and a run started by hand, with one version to read.
+  ...(
+    [
+      ["Every 30 minutes", "schedule"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "outside-review.yml",
+    trigger,
+    scenario: {
+      github: { event_name, ref: "refs/heads/main", run_attempt: "1" },
+      needs: {
+        list: {
+          ...pass,
+          outputs: { picks: '[{"index":1,"number":50}]', any: "true", attempt: "1" },
+        },
+        review: pass,
+        second: pass,
+        decide: { ...pass, outputs: { posts: "true" } },
+      },
+    },
+  })),
   // The measured test times' refresh (test-times.yml, docs/test-cohorts.md
   // "Balanced groups"): its daily run, and a run started by hand.
   {

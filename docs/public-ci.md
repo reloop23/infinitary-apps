@@ -353,6 +353,15 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   and a day uses no more of the plan than 60 full batches of 20 would,
   a smaller one counting as its share (`docs/outside-intake.md`,
   "On GitHub").
+- **Pull requests reviewed on GitHub.**
+  `outside-review.yml` reviews each outside pull request's newest version before its checks run,
+  and writes nothing while `GITHUB_REVIEWS` in `scripts/intake/sending.mjs` is false (`docs/outside-intake.md`,
+  "Reviewed on GitHub").
+  It runs every 30 minutes and by hand, never on a pull request event, and every job checks out `main` alone: a list with no model writes the change as text from git.
+  Two readers run Claude Code with file reads inside that checkout and no shell, web or write tool, on the plan token of the `intake-agents` environment, which only their two steps read.
+  A script with no model decides from both answers.
+  The posting job alone holds a write, to issues and pull requests, on `main` and with no key, and reads the setting on `main` before each write.
+  A run starts at most 3 reviews and a day 60.
 - **Bugs reproduced on GitHub.**
   A public repository of its own,
   `infinitary-labs/reproduce-lab`,
@@ -642,7 +651,7 @@ Place credentials in the environment of their consumers, not in repository- or o
 | `mac-installer-signing` | Developer ID certificate and password and the App Store Connect values used by signed installer verification |
 | `ios-release` | App Store Connect values used for TestFlight readiness, upload, availability and external testing |
 | `docs-site` | Docs site publishing credentials |
-| `intake-agents` | The Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN`, of GitHub's side of intake (`docs/outside-intake.md`, "On GitHub") and the registry's review ("The registry") |
+| `intake-agents` | The Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN`, of GitHub's side of intake (`docs/outside-intake.md`, "On GitHub" and "Reviewed on GitHub") and the registry's review ("The registry") |
 | `reproduce`, in `infinitary-labs/reproduce-lab` | The same Claude plan's token, `CLAUDE_CODE_OAUTH_TOKEN`, for the agent that reproduces bugs; only `main` there reaches it |
 | `planted`, in `infinitary-labs/reproduce-lab` | A made-up `CLAUDE_CODE_OAUTH_TOKEN`, `PLANTED_TOKEN` in `scripts/intake/reproduce/agent.mjs`, which no account has |
 | `release-announcement` | The Discord webhook and the X OAuth client ID and secret, rotating refresh token and repository-scoped Environments write token (`docs/alpha.md`, "Announcing a stable") |

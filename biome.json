@@ -1121,6 +1121,7 @@
         "!tests/intake-replay-set.test.ts",
         "!tests/intake-owed-items.test.ts",
         "!tests/missing-basics.test.ts",
+        "!tests/outside-review.test.ts",
         "!tests/discord-feedback-check.test.ts",
         "!tests/discord-feedback-rules.test.ts",
         "!tests/discord-feedback-trial.test.ts",

@@ -829,6 +829,13 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // holds a write token on any pull request (docs/outside-intake.md, "Missing basics").
     "missing-basics.yml:read",
     "missing-basics.yml:post",
+    // GitHub's review of outside pull requests, whose readers hold the intake plan's token and read
+    // strangers' words, and whose post job holds a write token (docs/outside-intake.md, "Reviewed on GitHub").
+    "outside-review.yml:list",
+    "outside-review.yml:review",
+    "outside-review.yml:second",
+    "outside-review.yml:decide",
+    "outside-review.yml:post",
     // The failed-check note, which holds a write token for an outside pull
     // request (docs/public-ci.md, "Outside contributors").
     "failed-checks.yml:note",

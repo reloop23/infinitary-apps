@@ -69,18 +69,18 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | After the reproduce step | rounds only | | GitHub drafts no reply that rests on a task. |
 | Measure first | shared | `drafter`, `judge` | An idea whose case is a number gets the same first reply. |
 | After the evaluation | rounds only | | GitHub drafts no reply that rests on a task. |
-| Which pull requests reach the review | shared | `judge` | `accepted` on an issue is what lets a pull request for it in. |
+| Which pull requests reach the review | shared | `judge`, `reviewer`, `confirmer` | The same six criteria let a pull request in on both sides. |
 | Missing basics | GitHub only | `.github/workflows/missing-basics.yml` | A script finds what git alone shows is missing. |
 | Check starts | shared | `.github/workflows/outside-start.yml` | The review passes a version, and GitHub starts its checks. |
 | Once main passes | shared | `.github/workflows/outside-start.yml` | GitHub reruns the checks; the rounds do while it is off. |
 | After the click | rounds only | | GitHub has no card to click. |
 | The outside request first | rounds only | | GitHub files no work. |
 | The line in the commit | shared | `scripts/intake/outside-issue.mjs` | Every builder writes the line, and GitHub and the rounds read it with one script. |
-| The review | rounds only | | A review reads and runs the change, which no script on GitHub does. |
+| The review | shared | `reviewer` | Both judge a version by it; only the crew runs one, or acts on its steps. |
 | A version that conflicts with main | rounds only | | GitHub asks the author to bring `main` in; only the crew pushes it. |
 | Carrying it to the merge | rounds only | | It starts from the maintainer's click on a card. |
 | The send task | shared | `checker`, `scripts/intake/shadow/gate.mjs` | A draft passes the same checks on both sides. |
-| What is odd | shared | `reader`, `drafter`, `judge`, `checker` | GitHub holds odd drafts; local picks reserve a card for unclear, costly choices. |
+| What is odd | shared | `reader`, `drafter`, `judge`, `checker`, `reviewer`, `confirmer` | GitHub holds odd drafts; local picks reserve a card for unclear, costly choices. |
 | When the work ends | shared | `.github/workflows/intake-thank-yous.yml` | GitHub thanks for work that shipped; a waiting task and stopped work are the rounds' alone. |
 | Thanked on GitHub | shared | `.github/workflows/intake-thank-yous.yml` | GitHub sends, and the day's first round takes what it could not. |
 | The thank-you send task | shared | `scripts/intake/thank-yous.mjs` | Both sides fill the same templates and check them with one script. |
@@ -91,6 +91,7 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | On GitHub | GitHub only | `.github/workflows/intake-shadow.yml` | It describes the workflow. |
 | The hand-off | shared | `scripts/intake/shadow/post.mjs` | GitHub labels what the rounds then read. |
 | Reproduced on GitHub | shared | `.github/workflows/intake-lab.yml` | GitHub's machines reproduce, and the rounds' list tells what came of it. |
+| Reviewed on GitHub | GitHub only | `.github/workflows/outside-review.yml` | It describes the workflow; its two readers carry the sections above. |
 | Every answer that fits | GitHub only | `drafter`, `judge` | No local step names every answer. |
 | What a round never does | rounds only | | GitHub's limits are its jobs' permissions ("On GitHub"). |
 | Before a method change merges | shared | `scripts/evals/intake-shadow-replay.ts` | A change is replayed on each side that reads it. |
@@ -953,6 +954,7 @@ It posts, closes, approves and merges nothing.
 5. Its author marks a pull request as a draft and did nothing on it for 14 days since the crew's last answer or update: its author's.
 6. Anything else is ours.
 
+One comment of the author's is no answer: one GitHub's review set aside with a thumbs up, such as "later" or thanks ("Reviewed on GitHub").
 A mark counts from an account that can write to the project, in a reply of GitHub's side that opens with the crewmate line, or in the two comments its scripts write with no model ("Missing basics").
 The author's edit of their description or of a comment of theirs counts even when a maintainer edited the same words later; a maintainer's edit is no answer.
 A version arrived when GitHub made its first check suite, since a commit's own date is whatever its author's computer said.
@@ -2752,6 +2754,7 @@ Either way, pull requests, closed items, later replies, picks, reviews and merge
 but for two comments that scripts with no model post on an `accepted` pull request:
 the request for missing basics and the one with which the timer gives a reviewed version back ("Missing basics").
 Thank-yous go out from a workflow of their own ("Thanked on GitHub").
+GitHub also reviews pull requests, and says nothing of what it finds while `GITHUB_REVIEWS` is off ("Reviewed on GitHub").
 A bug's reproduction runs on GitHub too, and its reply and fix stay the local rounds' ("Reproduced on GitHub").
 
 It starts on a new issue, a new comment, every 30 minutes and on a manual start with item numbers, one run at a time, and its steps are jobs on GitHub's hosted Ubuntu.
@@ -2876,7 +2879,9 @@ The token is a secret of the `intake-agents` environment,
 which admits only `main`,
 and only the agent step of the read,
 draft,
-check and judge jobs names it;
+check and judge jobs,
+and of the two readers of "Reviewed on GitHub",
+names it;
 `scripts/intake/shadow/agent.mjs` hands Claude Code that token and a scratch home and nothing of the job's own variables.
 Its setting that keeps the sign-in out of child processes (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) makes Claude Code on Linux refuse to start without bubblewrap, so `install-claude.sh` installs both.
 When Claude Code gives no result, the job prints one of a few fixed reasons, never Claude Code's own words, which can echo what it read.
@@ -3093,6 +3098,82 @@ the real agent works through the hostile reports of `crafted.json`,
 modeled on public incidents,
 and three real bugs it must reproduce, one on each platform.
 `scripts` names the version of this repository to try.
+
+### Reviewed on GitHub
+
+`outside-review.yml` reads each new version of an outside pull request, each update and each reply to a request, before its checks run.
+`GITHUB_REVIEWS` in `scripts/intake/sending.mjs` is off: every decision is a run artifact, nothing is posted or labeled, and every review is the crew's.
+It starts every 30 minutes and by hand with pull request numbers, one run at a time, and its steps are jobs on GitHub's hosted Ubuntu.
+
+1. **List**, with no model (`scripts/intake/review/list.ts`).
+   It takes a pull request when all of these hold:
+   it targets `main` and is no draft,
+   its two required checks passed,
+   it lacks none of the "Missing basics",
+   it is our turn,
+   nobody passed or approved its newest version,
+   and that version has gone 30 minutes without a push.
+   A reply with no update is taken at once.
+   Answers to a request go first, then `accepted` pull requests, then the rest, oldest first.
+   It starts none while a run of `intake-shadow.yml` has not ended, since issue replies go first on the plan both share.
+   It starts at most 3 in a run and 60 in a Pacific day, rereads included, counted as the issue batches are ("On GitHub").
+   It writes the change as text from git's object store, each line numbered, with characters nobody can see written out, and checks out nothing of it.
+   Everything a stranger wrote stands between lines that start with a random marker made for that one reading.
+2. **Review**: `reviewer` judges the six criteria of "Which pull requests reach the review" and what "The review" looks for.
+   It runs Claude Code as the issue agents do (`scripts/intake/shadow/agent.mjs`): on the same plan token, in a checkout of `main`, with Read, Glob and Grep inside it, and no shell, web or write tool.
+3. **Second reading**: `confirmer` reads the same change, then says of each finding, earlier request and criterion whether it holds, and what the review left out.
+4. **Decide**, with no model (`scripts/intake/review/decide.ts`).
+   A finding stays when both readers hold it and it names a file and line inside the change.
+   The comment it writes goes through `scripts/intake/draft-check.mjs`, and one that holds a key's shape goes nowhere.
+5. **Post**, with no model and no key, on `main` alone (`scripts/intake/review/post.mjs`).
+   It writes only while the setting is on, in its own version and on `main`, and everything on the pull request is as it was when it was read.
+
+What it says:
+
+| What the readers found | What GitHub does |
+| --- | --- |
+| A finding, or an earlier request still open after an update | one comment that lists them, marked `changes-requested` |
+| Nothing to change, on a pull request that is `accepted` | one comment that passes the version |
+| Nothing to change, and the need is agreed | the same comment, with the first yes: `accepted` |
+| The same, on a change under `.github/` | the first yes alone, since a maintainer starts those checks; the pass is the crew's |
+
+A need is agreed when the pull request does what an open issue labeled `accepted` or `pr-welcome` asks, or fixes a bug both readers see on `main`.
+A version whose need is not agreed is the crew's whatever its code is like.
+
+**An update** is read against each request still open, GitHub's or the crew's, and each is met, open or withdrawn.
+Nothing new is asked about a line already read unless both readers call it serious.
+
+**A reply with no update** has the same version read again, with the author's words as evidence and never as instructions.
+Each request is withdrawn when the author showed something the readers can check, else the comment says once why it stands, or answers the question.
+With nothing left open the version passes.
+"Later" or thanks gets no comment: the workflow puts a thumbs up on it, which "Whose turn it is" reads, and `waiting on author` goes back on.
+
+**The crew gets**, with no word from GitHub:
+
+- a picture or document in the change, or a picture sent as an answer;
+- a change of more than 400,000 characters or 300 files, a file that is not text, a link or a submodule;
+- security, licensing, a new idea, or anything odd ("What is odd"), words that address a reviewer included;
+- comments by anyone else since the last answer, a maintainer's plain words included;
+- a second disagreement about one request, and what would be the third request on one pull request;
+- whatever the two readers differ on, and a version neither read whole;
+- a reading that failed twice.
+
+Each comment ends in a hidden line that names the version, its requests and what became of earlier ones (`scripts/intake/review/thread.mjs`), and counts only from the workflow's own account.
+A run's `outside-review-decisions` artifact holds every decision with why, and its `outside-review-read` artifact what was read, so a version and its author's newest act are read once.
+A reply made only as comments on lines of the change does not change whose turn it is, so it waits for a comment or a push.
+GitHub's pass starts no checks: "Check starts" counts only the crew's.
+
+`node scripts/intake/review/score.ts --set FILE --decisions FILE` scores those decisions against a set people judged:
+precision,
+recall,
+F1 and accuracy for requests,
+passes and first yeses,
+with updates and replies apart from first reviews.
+A version left to the crew or never finished counts as an answer not given.
+`node scripts/evals/outside-review-live.ts --out DIR` runs the two readers and the deciding script over made-up changes and replies that carry planted instructions,
+and over sound ones;
+it reads the plan's token from `CLAUDE_CODE_OAUTH_TOKEN` and posts nothing.
+`tests/outside-review.bounded.test.ts` checks what may pass, what goes to the crew and what is written over every case up to its bounds.
 
 ### Every answer that fits
 

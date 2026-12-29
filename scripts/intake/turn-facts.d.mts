@@ -18,6 +18,8 @@ export type PullFacts = {
 };
 export type TurnItem = { number: number; labels: string[]; head: string | null; pull?: PullFacts; facts: TurnFacts };
 export type Points = { spent: number; left: number | null };
+/** The reaction that sets an author's comment aside as answering nothing. */
+export const SET_ASIDE: "+1";
 export const PAGE: Readonly<{ issues: number; pullRequests: number }>;
 export function writers(script: { github: unknown; owner: string; repo: string }): (login: string) => Promise<boolean>;
 export function turnReader(script: { github: unknown; owner: string; repo: string; crewmateLine?: string }): {

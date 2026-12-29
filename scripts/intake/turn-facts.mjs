@@ -16,7 +16,15 @@ import { isBotCrewReply, leftAlone, mayWrite, readScriptMark, WORKFLOW_BOT, WRIT
 export const PAGE = Object.freeze({ issues: 50, pullRequests: 25 });
 const FAILS = new Set(["FAILURE", "ERROR"]);
 
-const COMMENTS = "pageInfo { hasPreviousPage startCursor } nodes { id url createdAt lastEditedAt body author { __typename login } editor { __typename login } }";
+/**
+ * What GitHub's review reacts with to an author's comment that answers nothing, such as "later" or
+ * thanks (scripts/intake/review/post.mjs): the request before it still waits on them. A reaction is a
+ * fact this read finds again, where a label alone would be put back by the recheck.
+ */
+export const SET_ASIDE = "+1";
+/** GitHub's GraphQL name for it. */
+const SET_ASIDE_GROUP = "THUMBS_UP";
+const COMMENTS = "pageInfo { hasPreviousPage startCursor } nodes { id url createdAt lastEditedAt body reactionGroups { content viewerHasReacted } author { __typename login } editor { __typename login } }";
 const commentsBefore = (cursor) => `comments(last: 100${cursor ? `, before: ${JSON.stringify(cursor)}` : ""}) { ${COMMENTS} }`;
 const EVENT = "createdAt actor { __typename login }";
 /** `types` are GitHub's names for the author's acts other than comments, pushes and description edits. */
@@ -144,8 +152,11 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
       (from.user.type === "Bot" ? isBotCrewReply(from, crewmateLine) : await canWrite(from.user.login));
     if (!crew) {
       if (own(comment.author)) {
-        authorActs.push(time(comment.createdAt));
-        authorWords.push(time(comment.createdAt));
+        // The viewer is the workflow's own account, so nobody else's reaction sets words aside.
+        if (!(comment.reactionGroups ?? []).some((group) => group.content === SET_ASIDE_GROUP && group.viewerHasReacted)) {
+          authorActs.push(time(comment.createdAt));
+          authorWords.push(time(comment.createdAt));
+        }
         await edited(comment);
       }
       continue;
