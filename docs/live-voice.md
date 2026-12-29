@@ -303,6 +303,7 @@ GPT-Live, which calls no tool, opens with `MARKING_INSTRUCTIONS` instead: the sa
 A voice with the `work` tool calls it in the same reply it hears the request in, and says a short first-person acknowledgement in that same reply, never one alone for a new request (a request said again with nothing new while it is under way gets only "still on it"): a voice told only to acknowledge while work runs may say "On it." and never call `work`, and one told to call `work` first stays silent until the result where the work call waits for it, as on GPT-Realtime.
 GPT-Live's marking wording still has it acknowledge while work runs.
 Every voice says a result as its own.
+No voice calls the person Captain, and each keeps the name a result gives them (`docs/live-voice/the-persons-own-rules.md`).
 Calling `work` is its own doing, so it never says it hands, passes or notes anything for anyone, itself included, never waits aloud to see what comes back, and never speaks of itself in the third person or of a copy of itself.
 It starts each request once, but words that add to, finish or correct a request still under way go to `work` again as the whole request, the earlier words included, since work under way has only the words it was sent; when that is the last request it sent, it sets the tool's `finishes_last` flag (`FINISHES_LAST`, `src/core/prompts/liveVoiceCall.ts`), which the realtime, Gemini and Nova Sonic voices all declare.
 A provider can end a turn at a pause mid-sentence, so the rest of a sentence can arrive after its start became a request; words that make sense joined to the end of the last request finish it, even one that sounded whole.
@@ -508,7 +509,7 @@ A reply that reaches no live session saves nothing, so its message keeps its ret
 ### Speaking before the turn ends
 
 A spoken message gets no turn of its own: it is served with whatever else waits for the first mate, such as a crewmate's report, and the reply line comes only once the whole turn ends.
-So the first mate answers spoken words first and says its answer with `say_on_call` (`src/core/pi/callTool.ts`) as soon as it has it, then goes on with the rest of the turn.
+So the first mate reads any runbook guide the answer needs, answers spoken words before other work and says its answer with `say_on_call` (`src/core/pi/callTool.ts`) as soon as it has it, then goes on with the rest of the turn.
 The words take the reply line's own path into the call (`Calls.say`): they stand beside the newest message the turn read, answer the same open requests and count the same way, so every live voice model speaks them alike.
 The reply line at the turn's end then finds those requests answered and is not spoken again; a spoken message the turn reads later is still open, so a later say or the closing line answers it.
 With no call on, or no open request for a message the turn read, nothing is said and the tool answers so.
