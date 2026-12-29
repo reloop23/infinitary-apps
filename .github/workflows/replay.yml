@@ -94,7 +94,25 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
-      - run: pnpm replay:gate
+      - uses: ./Application Support/firstmate/.github/actions/browser-chromium
+        with:
+          working-directory: Application Support/firstmate
+      - name: The two tests as they are
+        run: pnpm exec vitest run --project unit src/core/storage/conversationRead.test.ts && pnpm exec vitest run --project browser tests/browser/interrupt-first-mate.test.tsx
+      - name: The page leaves the message out
+        if: ${{ !cancelled() }}
+        run: |
+          sed -i '/^ *askId: row.ask_id,$/d' src/core/storage/conversationRead.ts
+          git diff --stat
+          if pnpm exec vitest run --project unit src/core/storage/conversationRead.test.ts; then exit 1; fi
+          git checkout src/core/storage/conversationRead.ts
+      - name: Try again names the round instead of the message
+        if: ${{ !cancelled() }}
+        run: |
+          sed -i 's/tryAgain={reply.interrupted && !round.takenBack ? round.askId/tryAgain={reply.interrupted \&\& !round.takenBack ? round.id/' src/renderer/src/app/ConversationCard.tsx
+          git diff --stat
+          if pnpm exec vitest run --project browser tests/browser/interrupt-first-mate.test.tsx; then exit 1; fi
+          git checkout src/renderer/src/app/ConversationCard.tsx
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
