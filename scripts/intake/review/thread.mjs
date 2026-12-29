@@ -8,8 +8,8 @@
 import { readPass, readUpdates } from "../../intake-labels.mjs";
 import { readMark } from "../../triage-mark.mjs";
 import { isAutomation, isBotCrewReply, loginOf, opensAsCrew, readScriptMark, WORKFLOW_BOT } from "../outside.mjs";
+import { ASKS } from "../turn-facts.mjs";
 
-const ASKS = new Set(["changes-requested", "needs-info"]);
 const ID = "[0-9]+\\.[0-9]+";
 const LIST = `(?:${ID}(?:,${ID})*)?`;
 const REVIEW_MARK = new RegExp(
@@ -52,8 +52,11 @@ export const showsPicture = (text) => /!\[|<img|<video|user-attachments\/assets/
  *
  * `asked` counts the comments that asked for changes, the crew's and GitHub's, and not the script's
  * for missing basics. `open` holds each request nobody settled, with `stood` once an answer already
- * said why it stands, and `lastAsk` the newest comment that asked. `words` are the author's comments
- * since the last answer and `before` their earlier ones. `others` are the comments of
+ * said why it stands, and `lastAsk` the newest comment that asked, null once a pass or another mark
+ * settled everything asked. `lastRead` is the newest version a review of GitHub's or a pass of the
+ * crew's names, whose lines were read; the crew's requests name none, so after one it can be older
+ * than what the crew read, which counts too few lines as read and never too many. `words` are the
+ * author's comments since the last answer and `before` their earlier ones. `others` are the comments of
  * anyone but the author, the crew and automation since the last answer, a maintainer's plain words included.
  */
 export function readThread({ pull, comments, reviews = [], inline = [], canWrite, crewmateLine }) {
@@ -67,6 +70,7 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
   let open = [];
   let asked = 0;
   let lastAsk = null;
+  let lastRead = null;
   let answeredAt = -Infinity;
   const others = [];
   const words = [];
@@ -82,9 +86,10 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
         const stands = new Set(review.stands);
         const settled = new Set(review.settled);
         open = open.filter(({ id }) => !settled.has(id)).map((request) => (stands.has(request.id) ? { ...request, stood: true } : request));
-        if (review.kind === "pass" || review.kind === "accept") open = [];
+        if (review.kind === "pass" || review.kind === "accept") [open, lastAsk] = [[], null];
         if (review.kind === "request") asked++;
-        if (review.kind === "request" || review.kind === "answer") lastAsk = { at: each.at, sha: review.sha };
+        if (review.kind === "request" || review.kind === "answer") lastAsk = { at: each.at };
+        lastRead = review.sha;
         open.push(...numbered(body, review.asks).map((text, at) => ({ id: `${each.id}.${at + 1}`, by: "github", at: each.at, url: each.html_url, text, stood: false })));
         answeredAt = each.at;
         continue;
@@ -95,11 +100,13 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
       const mark = readMark(body);
       if (mark && ASKS.has(mark)) {
         asked++;
-        lastAsk = { at: each.at, sha: null };
+        lastAsk = { at: each.at };
         open.push({ id: `${each.id}.1`, by: "crew", at: each.at, url: each.html_url, text: body.replace(crewmateLine, "").replace(/<!--[\s\S]*?-->/g, "").trim(), stood: false });
         answeredAt = each.at;
       } else if (mark || readPass(body)) {
-        open = [];
+        [open, lastAsk] = [[], null];
+        // Without a pass nobody judges what was asked again, so a fault still there has to be found anew.
+        lastRead = readPass(body);
         answeredAt = each.at;
       } else if (opensAsCrew(body, crewmateLine)) answeredAt = each.at;
       else if (readUpdates(body).length === 0) others.push({ id: each.id, where: each.where, login, at });
@@ -110,18 +117,20 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
   }
   // GitHub's times are whole seconds, so words in the answer's own second count as after it.
   const since = (each) => each.at >= answeredAt;
-  return { author, open, asked, lastAsk, words: words.filter(since), before: words.filter((each) => !since(each)), others: others.filter(since) };
+  return { author, open, asked, lastAsk, lastRead, words: words.filter(since), before: words.filter((each) => !since(each)), others: others.filter(since) };
 }
 
 /**
  * What one pull request was when it was read, as one line: the posting job writes only while GitHub
- * still says the same. Any push, edit, comment, review or answer since changes it.
+ * still says the same. Any push, edit, comment, review or answer since changes it, GitHub's own
+ * review included: a pass carries no triage mark, so only its comment says that it was given.
  */
 export function stateOf({ item, comments, reviews, inline }) {
   const people = (rows) => rows.filter((each) => !isAutomation(each));
   const newestOf = (rows) => people(rows).reduce((most, each) => Math.max(most, each.id), 0);
   const edited = people([...comments, ...inline]).reduce((most, each) => Math.max(most, time(each.updated_at ?? each.created_at)), 0);
+  const reviewed = comments.reduce((most, each) => (loginOf(each) === WORKFLOW_BOT && readReview(each.body) ? Math.max(most, each.id) : most), 0);
   const { facts, head, labels } = item;
   const newest = (times) => times.reduce((most, at) => Math.max(most, at), 0);
-  return [head, newest(facts.authorActs ?? []), newest((facts.marks ?? []).map((mark) => mark.at)), newestOf(comments), newestOf(reviews), newestOf(inline), edited, labels.includes("accepted")].join(" ");
+  return [head, newest(facts.authorActs ?? []), newest((facts.marks ?? []).map((mark) => mark.at)), newestOf(comments), reviewed, newestOf(reviews), newestOf(inline), edited, labels.includes("accepted")].join(" ");
 }

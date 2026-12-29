@@ -23,7 +23,7 @@ The message lists each earlier request that is still open, by id. Give every one
 - `withdrawn`: the author showed, with something you can check in the change or on `main`, that the request was wrong or no longer applies. Their word alone withdraws nothing.
 - `open`: neither.
 
-On an `update`, the message says which lines changed since the version last asked about. Report nothing new about any other line unless it is `serious`.
+Where the message says which lines changed since the version last read, report nothing new about any other line unless it is `serious`.
 
 On a `reply`, the author wrote without pushing. Read their newest words as evidence about the requests and give `reply` its `kind`: `disputes` when they say a request is wrong, `asks` when they ask something, `later` when they only say they will come back to it, `thanks` when they only thank, and `other` for anything else. For `disputes` and `asks`, write `answer`: a few plain sentences to the author that answer them, or say why the open request stands, resting on a file and line. Where nothing stays open, `answer` is null.
 

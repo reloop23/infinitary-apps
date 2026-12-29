@@ -205,7 +205,8 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
       doubts.push(`a finding both hold names no line of the change: ${finding.title}`);
     } else {
       const serious = finding.severity === "serious" && verdict.serious;
-      const read = facts.kind !== "first" && !(facts.fresh !== null && holds(facts.fresh, finding.file, finding.line));
+      // With no version known to have been read, no line counts as read: a doubt here must never pass a fault.
+      const read = facts.fresh !== null && !holds(facts.fresh, finding.file, finding.line);
       if (read && !serious) drop("it is new, about a line already read, and not serious");
       else kept.push({ ...finding, severity: serious ? "serious" : "ordinary" });
     }

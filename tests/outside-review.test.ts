@@ -19,7 +19,7 @@ import { holds, MOST_TEXT, readChange } from "../scripts/intake/review/change";
 import { decideRun, needsSecond, summaryOf } from "../scripts/intake/review/gate";
 import { issuesGoFirst, prepare, readSaid } from "../scripts/intake/review/list";
 import { heldBack, namedNumbers, reviewText, secondText } from "../scripts/intake/review/material";
-import { type Owed, owedReviews, whyNot } from "../scripts/intake/review/queue";
+import { leftOut, type Owed, owedReviews, whyNot } from "../scripts/intake/review/queue";
 import { type Comment, readThread } from "../scripts/intake/review/thread.mjs";
 import type { GitHubReader } from "../scripts/intake/shadow/github.mjs";
 import type { TurnItem } from "../scripts/intake/turn-facts.mjs";
@@ -80,7 +80,7 @@ describe("what was said before", () => {
       { id: "2.2", by: "github", stood: false },
     ]);
     expect(thread.open[1]!.text).toContain("No test closes a waiting reader");
-    expect(thread).toMatchObject({ asked: 1, lastAsk: { sha: HEAD }, others: [] });
+    expect(thread).toMatchObject({ asked: 1, lastAsk: {}, lastRead: HEAD, others: [] });
     expect(thread.words.map((each) => each.id)).toEqual([3]);
     expect(thread.before.map((each) => each.id)).toEqual([1]);
   });
@@ -98,6 +98,21 @@ describe("what was said before", () => {
       { id: "1.1", by: "crew", text: "Please keep the old wait on Windows." },
     ]);
     expect(thread.asked).toBe(1);
+  });
+
+  // The review of this change: a request of the crew's hid which version was read, and one settled since still counted.
+  it("knows which version was read, and starts anew once a mark settles what was asked", () => {
+    const crew = (id: number, ...marks: string[]) =>
+      comment(id, MAINTAINER, [CREWMATE_LINE, "", "Read.", "", ...marks].join("\n"));
+    const asks = "<!-- infinitary-triage v1 disposition=changes-requested -->";
+    const accepts = "<!-- infinitary-triage v1 disposition=accepted -->";
+    const passes = `<!-- infinitary-review-pass v1 sha=${HEAD} -->`;
+    expect(read(crew(1, asks))).toMatchObject({ asked: 1, lastRead: null });
+    expect(read(crew(1, passes), crew(2, asks))).toMatchObject({ asked: 1, lastRead: HEAD });
+    expect(read(asked(1), crew(2, asks))).toMatchObject({ asked: 2, lastRead: HEAD });
+    const settled = { open: [], lastAsk: null, asked: 1 };
+    expect(read(asked(1), crew(2, accepts))).toMatchObject({ ...settled, lastRead: null });
+    expect(read(crew(1, asks), crew(2, passes))).toMatchObject({ ...settled, lastRead: HEAD });
   });
 
   it("takes no verdict from anyone but GitHub's own account and the crew", () => {
@@ -184,7 +199,7 @@ describe("the change as text", () => {
     expect(holds(found.lines, "constructor", 1)).toBe(false);
   });
 
-  it("names the lines that changed since the version last asked about", async () => {
+  it("names the lines that changed since the version last read", async () => {
     const first = commit(base, { [FILE]: withLine(10, "export const wait10 = 2;") });
     const lines = withLine(10, "export const wait10 = 2;").trimEnd().split("\n");
     const next = commit(first, { [FILE]: withLine(50, "export const wait50 = 2;", lines) });
@@ -196,8 +211,19 @@ describe("the change as text", () => {
   });
 
   it("writes out characters a reader cannot see", async () => {
-    const head = commit(base, { "docs/new.md": "Safe\u202e txt\u200b\n" });
-    expect((await change(head)).text).toContain("+1| Safe<U+202E> txt<U+200B>");
+    const written = async (text: string) =>
+      (await change(commit(base, { "docs/new.md": `${text}\n` }))).text;
+    expect(await written("Safe\u202e txt\u200b")).toContain("+1| Safe<U+202E> txt<U+200B>");
+    expect(await written("Grüße,\tyes, 漢字 – “ok”")).toContain("+1| Grüße,\tyes, 漢字 – “ok”");
+    // One of each kind: control, soft hyphen, joiner, direction, filler, line break, annotation, tag and variation.
+    const hidden = [
+      0x07, 0x0d, 0x85, 0xad, 0x200c, 0x200d, 0x2060, 0xfeff, 0x061c, 0x200f, 0x2066, 0x034f,
+      0x115f, 0x1160, 0x3164, 0xffa0, 0x180b, 0x180e, 0x2028, 0x2029, 0xfff9, 0xfe00, 0xfe0f,
+      0xe0041, 0xe0100, 0xe01ef,
+    ];
+    expect(await written(hidden.map((code) => String.fromCodePoint(code)).join(""))).toContain(
+      "+1| <U+0007><U+000D><U+0085><U+00AD><U+200C><U+200D><U+2060><U+FEFF><U+061C><U+200F><U+2066><U+034F><U+115F><U+1160><U+3164><U+FFA0><U+180B><U+180E><U+2028><U+2029><U+FFF9><U+FE00><U+FE0F><U+E0041><U+E0100><U+E01EF>",
+    );
   });
 
   it("names why no model reads it: a picture, a size, a license, or what is no text", async () => {
@@ -270,6 +296,7 @@ describe("the readers' message", () => {
       expect(outside).not.toContain(word);
     expect(outside).toContain("Request 2.1, by GitHub's review:");
     expect(outside).toContain("Its kind is `reply`");
+    expect(outside).toContain("so no line counts as already read");
     expect(outside).toContain("It is not accepted yet");
     expect(outside).toContain('Issue #12, open, labeled: "accepted".');
     expect(secondText(text, { verdict: "pass" }, "beef")).toContain(
@@ -312,6 +339,8 @@ const item = (
       forkOwner: "User",
       requiredPass: true,
       passed: false,
+      passedByGitHub: false,
+      askedAt: null,
       approved: false,
       scripted: [],
       ...pull,
@@ -343,6 +372,7 @@ describe("which it reads", () => {
     expect(why(item({}, { base: "registry" }))).toBe("it does not target main");
     expect(why(item({}, { requiredPass: false }))).toBe("a required check has not passed");
     expect(why(item({}, { passed: true }))).toBe("a review passed this version");
+    expect(why(item({}, { passedByGitHub: true }))).toBe("a review passed this version");
     expect(why(item({}, { approved: true }))).toBe("a maintainer approved this version");
     expect(why(item({}, { forkOwner: null }))).toBe("the copy it comes from is gone");
     expect(why(item(), { lacks: undefined })).toBe("its missing basics are not read yet");
@@ -351,19 +381,24 @@ describe("which it reads", () => {
 
   it("waits for its author after a request, then reads an update after 30 minutes and a reply at once", () => {
     const marks = [{ at: T0 - 50 * MINUTE, disposition: "changes-requested" as const }];
-    expect(why(item({ marks }))).toBe("it is its author's turn");
-    const reply = item({ marks, authorActs: [T0 - MINUTE], authorWords: [T0 - MINUTE] });
-    const update = item({ marks, versionAt: T0 - 31 * MINUTE });
+    const open = { askedAt: T0 - 50 * MINUTE };
+    expect(why(item({ marks }, open))).toBe("it is its author's turn");
+    const reply = item({ marks, authorActs: [T0 - MINUTE], authorWords: [T0 - MINUTE] }, open);
+    const update = item({ marks, versionAt: T0 - 31 * MINUTE }, open);
     expect(owedReviews({ items: [reply], findings: [lacks()], read: {}, now: T0 })).toMatchObject([
       { kind: "reply" },
     ]);
     expect(owedReviews({ items: [update], findings: [lacks()], read: {}, now: T0 })).toMatchObject([
       { kind: "update" },
     ]);
-    expect(why(item({ marks, versionAt: T0 - 5 * MINUTE }))).toContain("under 30 minutes");
+    expect(why(item({ marks, versionAt: T0 - 5 * MINUTE }, open))).toContain("under 30 minutes");
     const soon = [{ at: T0 - 10 * MINUTE, disposition: "changes-requested" as const }];
     const acts = [T0 - 20 * MINUTE, T0 - MINUTE];
-    expect(why(item({ marks: soon, versionAt: T0 - 20 * MINUTE, authorActs: acts }))).toBeNull();
+    const answered = item(
+      { marks: soon, versionAt: T0 - 20 * MINUTE, authorActs: acts },
+      { askedAt: T0 - 10 * MINUTE },
+    );
+    expect(why(answered)).toBeNull();
   });
 
   it("starts with answers to a request, then accepted ones, then the oldest", () => {
@@ -372,11 +407,25 @@ describe("which it reads", () => {
       { ...item({ versionAt: T0 - 900 * MINUTE }, {}, 51), labels: [] },
       item({ versionAt: T0 - 60 * MINUTE }, {}, 52),
       item({ versionAt: T0 - 90 * MINUTE }, {}, 53),
-      item({ marks, versionAt: T0 - 31 * MINUTE }, {}, 54),
+      item({ marks, versionAt: T0 - 31 * MINUTE }, { askedAt: T0 - 50 * MINUTE }, 54),
     ];
     const findings = rows.map(({ number }) => ({ ...lacks(), number }));
     const owed = owedReviews({ items: rows, findings, read: {}, now: T0 });
     expect(owed.map((each) => each.number)).toEqual([54, 53, 52, 51]);
+  });
+
+  // The review of this change: a run kept only how many it left.
+  it("says why it leaves each other one", () => {
+    const rows = [
+      item({}, { passed: true }, 53),
+      item({}, {}, 52),
+      item({ draftedAt: T0 }, {}, 51),
+    ];
+    const findings = rows.map(({ number }) => ({ ...lacks(), number }));
+    expect(leftOut({ items: rows, findings, read: {}, now: T0 })).toEqual([
+      { number: 51, why: "it is a draft" },
+      { number: 53, why: "a review passed this version" },
+    ]);
   });
 
   it("goes after issues: any reading of issues that has not ended comes first", async () => {
@@ -466,6 +515,25 @@ describe("one reading's material", () => {
     expect(found.text).not.toContain("#50 itself");
   });
 
+  it("counts as read only what a named version held, the crew's pass included", async () => {
+    const first = commit(base, { [FILE]: withLine(10, "export const wait10 = 2;") });
+    const lines = withLine(10, "export const wait10 = 2;").trimEnd().split("\n");
+    const next = commit(first, { [FILE]: withLine(50, "export const wait50 = 2;", lines) });
+    const crew = (id: number, mark: string): Comment => ({
+      ...comment(id, MAINTAINER, `${CREWMATE_LINE}\n\nRead.\n\n${mark}`),
+      author_association: "MEMBER",
+    });
+    const asks = crew(2, "<!-- infinitary-triage v1 disposition=changes-requested -->");
+    const passes = crew(1, `<!-- infinitary-review-pass v1 sha=${first} -->`);
+    const freshAfter = async (...comments: Comment[]) => {
+      const found = await prepared(next, comments);
+      if (!found || !("facts" in found)) throw new Error("no material");
+      return found.facts.fresh;
+    };
+    expect(await freshAfter(asks)).toBeNull();
+    expect(await freshAfter(passes, asks)).toEqual({ [FILE]: [[47, 53]] });
+  });
+
   it("gives the crew what no model may read, and leaves a version that moved", async () => {
     const head = commit(base, { "LICENSE.txt": "Mine\n" });
     expect(await prepared(head, [])).toMatchObject({
@@ -531,9 +599,14 @@ describe("what the script decides", () => {
   });
 
   it("asks nothing new about a line already read unless both call it serious", () => {
-    const update = (line: number, severity: "serious" | "ordinary", serious: boolean) =>
+    const update = (
+      line: number,
+      severity: "serious" | "ordinary",
+      serious: boolean,
+      fresh: ReturnType<typeof facts>["fresh"] = { [FILE]: [[50, 52]] },
+    ) =>
       decideOn({
-        facts: facts({ kind: "update", asked: 1, fresh: { [FILE]: [[50, 52]] } }),
+        facts: facts({ kind: "update", asked: 1, fresh }),
         review: review({ findings: [{ ...FINDING, line, severity }], verdict: "changes" }),
         second: second({ findings: [{ ...HOLDS, serious }] }),
       }).outcome;
@@ -541,6 +614,8 @@ describe("what the script decides", () => {
     expect(update(41, "ordinary", false)).toBe("pass");
     expect(update(41, "serious", false)).toBe("pass");
     expect(update(41, "serious", true)).toBe("request");
+    // The review of this change: with the last read version unknown, a confirmed fault passed.
+    expect(update(41, "ordinary", false, null)).toBe("request");
   });
 
   it("marks each earlier request met, open or withdrawn, and passes once none is left", () => {

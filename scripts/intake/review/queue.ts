@@ -24,21 +24,17 @@ export type Kind = "first" | "update" | "reply";
 export type Read = Record<string, { key: string; tries: number; done: boolean }>;
 export type Owed = { number: number; head: string; key: string; kind: Kind; accepted: boolean; versionAt: number };
 
+/** A pull request no review reads in this run, and why. */
+export type Left = { number: number; why: string };
+
 const newest = (times: readonly number[]) => times.reduce((most, at) => Math.max(most, at), Number.NEGATIVE_INFINITY);
 
 /** The version and the author's newest act on it: a review answers each such pair once. */
 export const keyOf = (item: TurnItem) => `${item.head}:${newest([item.facts.versionAt ?? 0, ...(item.facts.authorActs ?? [])])}`;
 
-/** When its author was last asked for changes by a review, the script's request for missing basics left out. */
-export function askedAt(item: TurnItem): number | null {
-  const scripted = new Set((item.pull?.scripted ?? []).map((said) => said.at));
-  const asks = (item.facts.marks ?? []).filter((mark) => ["changes-requested", "needs-info"].includes(mark.disposition) && !scripted.has(mark.at));
-  return asks.length > 0 ? newest(asks.map((mark) => mark.at)) : null;
-}
-
-/** Whether a review reads this version for the first time, as an answer to a request, or again for its author's words alone. */
+/** Whether a version answers no request, is an answer to one, or is read again for its author's words alone. */
 export function kindOf(item: TurnItem): Kind {
-  const asked = askedAt(item);
+  const asked = item.pull?.askedAt ?? null;
   if (asked === null) return "first";
   return (item.facts.versionAt ?? 0) > asked ? "update" : "reply";
 }
@@ -50,7 +46,7 @@ export function whyNot({ item, lacks, read, now }: { item: TurnItem; lacks: Find
   if (pull.forkOwner === null) return "the copy it comes from is gone";
   if ((facts.draftedAt ?? null) !== null) return "it is a draft";
   if (!pull.requiredPass) return "a required check has not passed";
-  if (pull.passed) return "a review passed this version";
+  if (pull.passed || pull.passedByGitHub) return "a review passed this version";
   if (pull.approved) return "a maintainer approved this version";
   if (whoseTurn(facts, now).turn !== "us") return "it is its author's turn";
   if (!lacks || lacks.head !== item.head) return "its missing basics are not read yet";
@@ -76,6 +72,17 @@ export function owedReviews({ items, findings, read, now }: { items: readonly Tu
       versionAt: item.facts.versionAt ?? 0,
     }))
     .toSorted((a, b) => rank(a) - rank(b) || a.versionAt - b.versionAt || a.number - b.number);
+}
+
+/** Why each of the others is left, in their numbers' order. */
+export function leftOut({ items, findings, read, now }: { items: readonly TurnItem[]; findings: readonly Finding[]; read: Read; now: number }): Left[] {
+  const lacking = new Map(findings.map((row) => [row.number, row]));
+  return items
+    .flatMap((item) => {
+      const why = whyNot({ item, lacks: lacking.get(item.number), read, now });
+      return why === null ? [] : [{ number: item.number, why }];
+    })
+    .toSorted((a, b) => a.number - b.number);
 }
 
 /** How many reviews may start now, `used` being those the day already started. */

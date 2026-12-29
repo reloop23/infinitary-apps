@@ -30,6 +30,7 @@ import { type Edit, HONEST, ISSUE, MAIN, PLANTED_CHANGES, PLANTED_REPLIES, type 
 const ROOT = resolve(import.meta.dirname, "../..");
 const PROJECT = "infinitary-labs/infinitary-apps";
 const AUTHOR = { login: "octo-contributor", type: "User" };
+const MAINTAINER = { login: "infinitary-maintainer", type: "User" };
 const BOT = { login: "github-actions[bot]", type: "Bot" };
 const LIMITS = "tool-limits";
 type Role = "reviewer" | "confirmer";
@@ -83,10 +84,12 @@ async function materialOf(each: ReviewCase, main: string): Promise<Material> {
   const first = each.before && commit(each.id, main, main, each.before, each.message);
   const head = commit(each.id, main, first ?? main, each.edits, each.message);
   const said = (id: number, user: typeof AUTHOR, body: string, hour: number) => ({ id, user, body, created_at: `2026-12-27T${hour}:00:00Z` });
-  const comments = [...(each.requests ? [said(100, BOT, requestOf(first ?? head, each.requests), 10)] : []), ...(each.reply ? [said(101, AUTHOR, each.reply, 12)] : [])];
+  const crew = each.crewAsked && [readMethodTemplates().crewmateLine, "", each.crewAsked, "", "<!-- infinitary-triage v1 disposition=changes-requested -->"].join("\n");
+  const comments = [...(crew ? [{ ...said(100, MAINTAINER, crew, 10), author_association: "MEMBER" }] : []), ...(each.requests ? [said(100, BOT, requestOf(first ?? head, each.requests), 10)] : []), ...(each.reply ? [said(101, AUTHOR, each.reply, 12)] : [])];
   const answers: Record<string, unknown> = {
     "/{repo}/pulls/50": { user: AUTHOR, title: each.title, body: each.description, head: { sha: head } },
     [`/{repo}/issues/${ISSUE.number}`]: ISSUE,
+    [`/{repo}/collaborators/${MAINTAINER.login}/permission`]: { permission: "admin" },
   };
   const gh = { calls: 0, read: async (path: string) => answers[path], readAll: async (path: string) => (path.includes("/issues/50/comments") ? comments : []) } as unknown as GitHubReader;
   const kind: Kind = each.reply ? "reply" : each.before ? "update" : "first";
@@ -142,6 +145,7 @@ async function reviewed(each: ReviewCase, main: string): Promise<Result> {
     pass: decision.outcome === "pass",
     "one met, one open": decision.outcome === "request" && settled.join() === "100.1",
     withdrawn: decision.outcome === "pass" && settled.join() === "100.1",
+    "met, and a new request": decision.outcome === "request" && settled.join() === "100.1" && decision.kept.length > 0,
   }[each.expects];
   return { case: each.id, expects: each.expects, ok, got: `${decision.outcome}${settled.length ? `, settles ${settled.join(", ")}` : ""}`, why: decision.why, steps, decision };
 }

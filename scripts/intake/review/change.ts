@@ -36,8 +36,12 @@ export type ReadChange = {
 const PICTURE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|icns|heic|svg|tiff?|mp4|mov|webm|pdf)$/i;
 const LICENSE = /(^|\/)(licen[sc]es?|notices?|copying|third[-_ ]?party[^/]*)([.-][^/]*)?$/i;
 const IN_GITHUB = /^\.github(\/|$)/i;
-/** Characters that show as nothing or turn text around, so a reader and a compiler could see two different lines. */
-const INVISIBLE = /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u200b\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/gu;
+/**
+ * Characters that show as nothing, turn text around or break a line where git sees none, so a reader
+ * and a compiler could see two different lines: Unicode's own classes, whose list grows with it, and
+ * the annotation marks they leave out. A tab and the line end git splits on stay as they are.
+ */
+const INVISIBLE = /(?![\t\n])[\p{Cc}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}\ufff9-\ufffb]/gu;
 
 /** Text with every invisible character written out, so nothing in it is hidden from the reader. */
 export const shown = (text: string) => text.replace(INVISIBLE, (found) => `<U+${(found.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0")}>`);
@@ -108,7 +112,7 @@ async function changedSince(objects: Objects, previous: string, head: string, pa
   }
 }
 
-/** Reads version `head` against `main`; `previous` is the version the last request of GitHub's was about. */
+/** Reads version `head` against `main`; `previous` is the version last read whole. */
 export async function readChange(objects: Objects, { main, head, previous = null }: { main: string; head: string; previous?: string | null }): Promise<ReadChange> {
   const base = (await objects.read("merge-base", main, head)).trim();
   const changed = await objects.changes(base, head);

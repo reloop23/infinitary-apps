@@ -44,7 +44,7 @@ export function settle({ decision, on, item, state, now }) {
   if (item.pull.base !== "main") return skip("it does not target main");
   if (item.facts.draftedAt !== null) return skip("it is a draft");
   if (!item.pull.requiredPass) return skip("a required check has not passed");
-  if (item.pull.passed || item.pull.approved) return skip("a maintainer's review came first");
+  if (item.pull.passed || item.pull.passedByGitHub || item.pull.approved) return skip("a review passed it already");
   if (whoseTurn(item.facts, now).turn !== "us") return skip("it is its author's turn");
   if (decision.firstYes === item.labels.includes(ACCEPTED)) return skip("its first yes was given or taken back");
   if (decision.outcome === "wait") return { do: "wait" };

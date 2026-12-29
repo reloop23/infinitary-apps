@@ -38,8 +38,8 @@ const set = ROWS.map(([kind, expected, firstYes], at) => ({
   expected,
   firstYes,
 }));
-const decisions: Got[] = ROWS.flatMap(([, , , outcome, firstYes], at) =>
-  outcome ? [{ number: at, head: head(at), outcome, firstYes }] : [],
+const decisions: Got[] = ROWS.flatMap(([kind, , , outcome, firstYes], at) =>
+  outcome ? [{ number: at, head: head(at), kind, outcome, firstYes }] : [],
 );
 
 describe("the score of GitHub's reviews", () => {
@@ -94,6 +94,25 @@ describe("the score of GitHub's reviews", () => {
       f1: null,
       accuracy: 1,
     });
+  });
+
+  // The review of this change: a reply reads the first review's version again, and took its place.
+  it("scores a first review and a reply on one version each by its own answer", () => {
+    const one = { number: 7, head: head(7), firstYes: null };
+    const both: Expected[] = [
+      { ...one, kind: "first", expected: "request" },
+      { ...one, kind: "reply", expected: "pass" },
+    ];
+    const got: Got[] = [
+      { ...one, kind: "first", outcome: "request", firstYes: false },
+      { ...one, kind: "reply", outcome: "pass", firstYes: false },
+    ];
+    expect(scoreReviews(both, got)).toMatchObject({
+      items: 2,
+      requests: { counts: { right: 1, wrong: 0, missed: 0, held: 1 } },
+      passes: { counts: { right: 1, wrong: 0, missed: 0, held: 1 } },
+    });
+    expect(scoreReviews(both, got.slice(0, 1)).unanswered).toBe(1);
   });
 
   it("takes no decision about another version, and no set that names one twice", () => {

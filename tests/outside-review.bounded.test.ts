@@ -58,7 +58,7 @@ function* every<T extends Record<string, readonly unknown[]>>(
         yield { [key]: value, ...others } as { [K in keyof T]: T[K][number] };
 }
 
-/** The new version's lines a finding can name: one that changed since the last request, one already read, one outside the change. */
+/** The new version's lines a finding can name: one that changed since the version last read, one already read, one outside the change. */
 const LINES = { changed: 51, read: 41, outside: 53 };
 const FINDINGS = {
   none: null,
@@ -88,6 +88,8 @@ describe("a decision", () => {
       missed: [false, true],
       against: [false, true],
       inGitHub: [false, true],
+      // The version last read is known, or nobody named one, as after a request of the crew's.
+      lastRead: ["known", "unknown"],
     } as const;
     const first = {
       kind: ["first"],
@@ -162,7 +164,7 @@ describe("a decision", () => {
             asked: each.asked,
             accepted: each.need === "accepted",
             agreedIssues: [12],
-            fresh: each.kind === "first" ? null : { [FILE]: [[50, 52]] },
+            fresh: each.lastRead === "unknown" ? null : { [FILE]: [[50, 52]] },
             inGitHub: each.inGitHub ? [".github/labels.yml"] : [],
           }),
           review: reviewed,
@@ -182,7 +184,7 @@ describe("a decision", () => {
         const asks =
           each.finding === "both hold it" ||
           each.finding === "both call it serious, on a line already read" ||
-          (each.finding === "both hold it, on a line already read" && each.kind === "first");
+          (each.finding === "both hold it, on a line already read" && each.lastRead === "unknown");
         const story = JSON.stringify(each);
         const passes = settledDoubts && !asks && !stays && !each.inGitHub;
         if ((said.outcome === "pass") !== passes) wrong.push(`${story}: ${said.outcome}`);
@@ -226,15 +228,15 @@ describe("a decision", () => {
           wrong.push(`${story}: a dispute is not counted`);
       }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    // 7 findings x 3 needs x 3 x 3 x 2 x 2 x 2 is 1,512; an update has 16 pasts, a reply 16 for each of 4 kinds.
-    expect(cases).toBe(1_512 * (1 + 16 + 64));
+    // 7 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 3,024; an update has 16 pasts, a reply 16 for each of 4 kinds.
+    expect(cases).toBe(3_024 * (1 + 16 + 64));
     for (const outcome of ["pass", "accept", "request", "answer", "wait"])
       expect(seen[outcome], outcome).toBeGreaterThan(5);
   }, 60_000);
 });
 
 describe("the queue and the posting step", () => {
-  type Told = { due: boolean; asked: number };
+  type Told = { due: boolean; asked: number; passed: boolean };
   type Reads = "asks" | "finds nothing" | "leaves it to the crew";
   type Step = {
     name: string;
@@ -252,13 +254,14 @@ describe("the queue and the posting step", () => {
       name: "its author comments",
       happen: (world, told) =>
         says(world, AUTHOR, "It is there now.").finally(() => {
-          told.due = true;
+          // A version GitHub passed waits on nobody's answer.
+          told.due ||= !told.passed;
         }),
     },
     {
       name: "its author pushes",
       happen: (world, told) => {
-        told.due = true;
+        Object.assign(told, { due: true, passed: false });
         world.push("success");
         return syncWaiting({ github: world.client(), context: world.pullEvent(AUTHOR) });
       },
@@ -266,7 +269,7 @@ describe("the queue and the posting step", () => {
     {
       name: "the crew asks for changes",
       happen: (world, told) => {
-        Object.assign(told, { due: false, asked: told.asked + 1 });
+        Object.assign(told, { due: false, asked: told.asked + 1, passed: false });
         return says(
           world,
           MAINTAINER,
@@ -295,7 +298,7 @@ describe("the queue and the posting step", () => {
         if (on) world.files = REVIEWS_ON;
         world.labels.delete("needs triage");
         world.labels.add("accepted");
-        const told: Told = { due: true, asked: 0 };
+        const told: Told = { due: true, asked: 0, passed: false };
         let read: Read = {};
         const story: string[] = [];
         for (const step of order) {
@@ -385,6 +388,7 @@ describe("the queue and the posting step", () => {
             wrong.push(`${at}: ${made} comments for ${decision.outcome}`);
           if (made && decision.outcome === "request" && ++told.asked > 2)
             wrong.push(`${at}: asked a third time`);
+          if (made && decision.outcome === "pass") told.passed = true;
           seen.written += made;
         }
       }

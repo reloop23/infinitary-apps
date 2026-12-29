@@ -15,6 +15,8 @@ import { isBotCrewReply, leftAlone, mayWrite, readScriptMark, WORKFLOW_BOT, WRIT
 /** Items to a query: GitHub gives up on one after 10 seconds, and a pull request reads more than an issue. */
 export const PAGE = Object.freeze({ issues: 50, pullRequests: 25 });
 const FAILS = new Set(["FAILURE", "ERROR"]);
+/** The dispositions that ask a pull request's author for something. */
+export const ASKS = new Set(["changes-requested", "needs-info"]);
 
 /**
  * What GitHub's review reacts with to an author's comment that answers nothing, such as "later" or
@@ -132,6 +134,10 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
   const authorWords = [];
   /** The version a review passed, unless a later reply of someone who can write took it back. */
   let passed = null;
+  /** The same for GitHub's own review (scripts/intake/review/), which starts no checks: "Check starts" counts only the crew's. */
+  let passedByGitHub = null;
+  /** When a review last asked its author for something no later pass or mark settled. */
+  let askedAt = null;
   /** What the two scripts' comments said of each version (./outside.mjs). */
   const scripted = [];
   /** The author's edits of a text of theirs. GitHub names only its newest editor, so the edits before a maintainer's take a read of their own. */
@@ -166,11 +172,15 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
     if (disposition) marks.push({ disposition, at: time(comment.createdAt), url: comment.url });
     const script = from.user.type === "Bot" ? readScriptMark(comment.body) : null;
     if (script) scripted.push({ ...script, at: time(comment.createdAt) });
+    else if (ASKS.has(disposition)) askedAt = time(comment.createdAt);
+    else if (disposition || pass) askedAt = null;
     // As scripts/intake/start-checks.mjs reads a pass: a bot neither gives one nor takes one back.
     if (from.user.type !== "Bot") {
       if (disposition && disposition !== "accepted") passed = null;
       else if (pass) passed = pass;
     }
+    if (disposition && disposition !== "accepted" && !script) passedByGitHub = null;
+    else if (pass && from.user.type === "Bot") passedByGitHub = pass;
     updates.push(...marked.map(({ to }) => ({ to, at: time(comment.createdAt) })));
   }
   await edited(node);
@@ -203,6 +213,8 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
       forkOwner: node.headRepository?.owner?.__typename ?? null,
       requiredPass: REQUIRED.every((name) => states.some((each) => each.context === name && each.state === "SUCCESS")),
       passed: passed === head,
+      passedByGitHub: passedByGitHub === head,
+      askedAt,
       approved,
       scripted,
     },

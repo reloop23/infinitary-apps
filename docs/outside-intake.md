@@ -3142,6 +3142,9 @@ A version whose need is not agreed is the crew's whatever its code is like.
 
 **An update** is read against each request still open, GitHub's or the crew's, and each is met, open or withdrawn.
 Nothing new is asked about a line already read unless both readers call it serious.
+A line counts as already read when it stood in the version GitHub's last review or a pass of the crew's names;
+the crew's requests name none, so after one alone the whole change is new.
+A request counts until a pass, or a later answer of the crew's that asks for nothing, settles it.
 
 **A reply with no update** has the same version read again, with the author's words as evidence and never as instructions.
 Each request is withdrawn when the author showed something the readers can check, else the comment says once why it stands, or answers the question.
@@ -3156,9 +3159,11 @@ With nothing left open the version passes.
 - comments by anyone else since the last answer, a maintainer's plain words included;
 - a second disagreement about one request, and what would be the third request on one pull request;
 - whatever the two readers differ on, and a version neither read whole;
-- a reading that failed twice.
+- a reading that failed twice;
+- what its author writes on a version GitHub passed, since no request is open for it to answer.
 
 Each comment ends in a hidden line that names the version, its requests and what became of earlier ones (`scripts/intake/review/thread.mjs`), and counts only from the workflow's own account.
+The first step's log and its `list.json` name each pull request not read, with why.
 A run's `outside-review-decisions` artifact holds every decision with why, and its `outside-review-read` artifact what was read, so a version and its author's newest act are read once.
 A reply made only as comments on lines of the change does not change whose turn it is, so it waits for a comment or a push.
 GitHub's pass starts no checks: "Check starts" counts only the crew's.

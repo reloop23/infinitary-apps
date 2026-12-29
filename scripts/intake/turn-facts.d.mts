@@ -11,6 +11,10 @@ export type PullFacts = {
   requiredPass: boolean;
   /** Whether a review passed its newest version and nobody who can write took that back. */
   passed: boolean;
+  /** The same for GitHub's own review, which starts no checks. */
+  passedByGitHub: boolean;
+  /** When a review last asked its author for something no later pass or mark settled, missing basics left out. */
+  askedAt: number | null;
   /** Whether someone who can write approved its newest version. */
   approved: boolean;
   /** Each comment of the two scripts that ask about a version or give it back (./outside.mjs). */
@@ -20,6 +24,8 @@ export type TurnItem = { number: number; labels: string[]; head: string | null; 
 export type Points = { spent: number; left: number | null };
 /** The reaction that sets an author's comment aside as answering nothing. */
 export const SET_ASIDE: "+1";
+/** The dispositions that ask a pull request's author for something. */
+export const ASKS: ReadonlySet<string>;
 export const PAGE: Readonly<{ issues: number; pullRequests: number }>;
 export function writers(script: { github: unknown; owner: string; repo: string }): (login: string) => Promise<boolean>;
 export function turnReader(script: { github: unknown; owner: string; repo: string; crewmateLine?: string }): {

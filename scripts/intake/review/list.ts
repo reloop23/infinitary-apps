@@ -23,7 +23,7 @@ import type { TurnItem } from "../turn-facts.mjs";
 import { readChange, shown } from "./change.ts";
 import type { Decision } from "./decide.ts";
 import { agreedIssues, type Facts, fits, heldBack, type NamedIssue, namedNumbers, reviewText } from "./material.ts";
-import { type Owed, owedReviews, type Read, REVIEWS_PER_DAY, roomFor } from "./queue.ts";
+import { type Left, leftOut, type Owed, owedReviews, type Read, REVIEWS_PER_DAY, roomFor } from "./queue.ts";
 import { type Comment, type InlineComment, type PullReview, readThread, stateOf } from "./thread.mjs";
 
 export const WORKFLOW = "outside-review.yml";
@@ -88,7 +88,7 @@ export async function prepare({ gh, objects, main, project, item, owed, pulls }:
   const { crewmateLine } = readMethodTemplates();
   const thread = readThread({ ...said, crewmateLine });
   const state = stateOf({ item, ...said });
-  const change = await readChange(objects, { main, head: owed.head, previous: thread.lastAsk?.sha ?? null });
+  const change = await readChange(objects, { main, head: owed.head, previous: thread.lastRead });
   const why = heldBack({ thread, change }).map((each) => `${each.reason}: ${each.why}`);
   if (why.length > 0) return { held: held(owed, state, why) };
   const description = said.pull.body ?? "";
@@ -137,10 +137,13 @@ async function main(): Promise<void> {
   const named = new Set(values.items.split(/[\s,#]+/).filter(Boolean).map(Number));
   // Named by hand, a pull request is read again whatever the record says; every other condition and both caps stay.
   const wanted = named.size > 0 ? items.filter((item) => named.has(item.number)) : items;
-  const owed = owedReviews({ items: wanted, findings, read: named.size > 0 ? {} : read, now });
+  const record = named.size > 0 ? {} : read;
+  const owed = owedReviews({ items: wanted, findings, read: record, now });
   const yields = await issuesGoFirst(gh);
   const room = yields ? 0 : roomFor(ledger.batches);
 
+  /** Why an owed one this run came to did not start. */
+  const later = new Map<number, string>();
   const picks: { index: number; number: number; key: string }[] = [];
   const decided: Decision[] = [];
   mkdirSync(values.out, { recursive: true });
@@ -151,7 +154,10 @@ async function main(): Promise<void> {
     try {
       await objects.read("fetch", "origin", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", each.head);
       const found = await prepare({ gh, objects, main: at, project, item: byNumber.get(each.number) as TurnItem, owed: each, pulls: open });
-      if (found === null) continue;
+      if (found === null) {
+        later.set(each.number, "it moved since the list");
+        continue;
+      }
       if ("held" in found) {
         decided.push(found.held);
         continue;
@@ -163,21 +169,31 @@ async function main(): Promise<void> {
       writeFileSync(join(folder, "facts.json"), JSON.stringify(found.facts));
       picks.push({ index, number: each.number, key: each.key });
     } catch (error) {
+      later.set(each.number, "it could not be read; the run's log says why");
       console.log(`#${each.number}: ${(error as Error).message}`);
     }
   }
   ledger.batches += picks.length;
-  const pending = owed.length - picks.length - decided.length;
+  const taken = new Set([...picks, ...decided].map((each) => each.number));
+  const waits = yields ? "issues are being read first" : room === 0 ? `the day's ${REVIEWS_PER_DAY} reviews are used` : "this run is full";
+  const waiting: Left[] = owed.filter((each) => !taken.has(each.number)).map(({ number }) => ({ number, why: later.get(number) ?? waits }));
+  const known = new Set(items.map((item) => item.number));
+  const left: Left[] = [
+    ...leftOut({ items: wanted, findings, read: record, now }),
+    ...[...named].filter((number) => !known.has(number)).map((number) => ({ number, why: "it is no open pull request from outside" })),
+  ];
   const openNumbers = items.map((item) => item.number);
   writeFileSync(join(values.out, "ledger.json"), JSON.stringify(ledger));
-  writeFileSync(join(values.out, "list.json"), JSON.stringify({ picks, held: decided, waiting: pending, open: openNumbers, read }));
+  writeFileSync(join(values.out, "list.json"), JSON.stringify({ picks, held: decided, waiting, left, open: openNumbers, read }));
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(process.env.GITHUB_OUTPUT, `picks=${JSON.stringify(picks.map(({ index, number }) => ({ index, number })))}\nany=${picks.length + decided.length > 0}\n`);
   console.log(
-    `${owed.length} pull requests owed a review; ${picks.length} start, ${decided.length} go to the crew unread, ${pending} wait${yields ? ", since issues are being read first" : ""}; ${ledger.batches} of ${REVIEWS_PER_DAY} today; ${gh.calls} reads.`,
+    `${owed.length} pull requests owed a review; ${picks.length} start, ${decided.length} go to the crew unread, ${waiting.length} wait, ${left.length} are left; ${ledger.batches} of ${REVIEWS_PER_DAY} today; ${gh.calls} reads.`,
   );
   for (const pick of picks) console.log(`Review ${pick.index}: #${pick.number}`);
   for (const each of decided) console.log(`#${each.number}: ${each.why.join("; ")}`);
+  for (const each of waiting) console.log(`#${each.number} waits: ${each.why}`);
+  for (const each of left) console.log(`#${each.number} is left: ${each.why}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

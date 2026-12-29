@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { Decision } from "../scripts/intake/review/decide";
 import { postReviews, savePulls } from "../scripts/intake/review/post.mjs";
-import { keyOf, kindOf } from "../scripts/intake/review/queue";
+import { keyOf, kindOf, whyNot } from "../scripts/intake/review/queue";
 import { readThread, stateOf } from "../scripts/intake/review/thread.mjs";
 import { GITHUB_REVIEWS, readReviewsSetting } from "../scripts/intake/sending.mjs";
 import { applyMark } from "../scripts/triage-mark.mjs";
@@ -45,6 +45,8 @@ const says = async (world: TurnWorld, who: typeof AUTHOR, body: string) => {
   });
   world.tick();
 };
+const asks = (disposition: string) =>
+  `${CREWMATE_LINE}\n\nRead.\n\n<!-- infinitary-triage v1 disposition=${disposition} -->`;
 const accepted = async () => {
   const world = new TurnWorld("pull");
   await says(
@@ -139,6 +141,52 @@ describe("with the setting on", () => {
     world.tick();
     expect(await post(world, decision)).toMatchObject([{ outcome: "skipped" }]);
     expect(written(world)).toHaveLength(1);
+  });
+
+  // The review of this change: a pass has no triage mark, so a second run posted it again.
+  it("passes a version once, whether the job runs again or its author thanks for it", async () => {
+    const world = await on();
+    const decision = await decided(world);
+    expect(await post(world, decision)).toMatchObject([{ outcome: "posted: pass" }]);
+    world.tick();
+    expect(await post(world, decision)).toMatchObject([
+      { outcome: "skipped", why: "something happened on it since it was read" },
+    ]);
+    await says(world, AUTHOR, "Thank you.");
+    const item = await itemOf(world);
+    const lacks = { number: NUMBER, head: world.head.sha, askable: true, missing: {} };
+    const why = (each: typeof item) =>
+      whyNot({ item: each, lacks, read: {}, now: Date.parse(world.now) + 3_600_000 });
+    expect(why(item)).toBe("a review passed this version");
+    expect(await post(world, await decided(world))).toMatchObject([
+      { outcome: "skipped", why: "a review passed it already" },
+    ]);
+    expect(written(world)).toHaveLength(1);
+    // A maintainer who asks for more takes it back, and a push is a version of its own.
+    await says(world, MAINTAINER, asks("changes-requested"));
+    await says(world, AUTHOR, "It is in `stop` already.");
+    expect(why(await itemOf(world))).toBeNull();
+    const moved = await on();
+    await post(moved, await decided(moved));
+    expect((await itemOf(moved)).pull!.passedByGitHub).toBe(true);
+    moved.push("success");
+    expect((await itemOf(moved)).pull!.passedByGitHub).toBe(false);
+  });
+
+  // The review of this change: needs-info and then accepted, the usual path, was read as an answer.
+  it("reads a version whose request the crew settled since as one nobody asked about", async () => {
+    const world = new TurnWorld("pull");
+    await says(world, MAINTAINER, asks("needs-info"));
+    await says(world, AUTHOR, "It happens on Windows.");
+    expect(kindOf(await itemOf(world))).toBe("reply");
+    await says(world, MAINTAINER, asks("accepted"));
+    expect(kindOf(await itemOf(world))).toBe("first");
+    world.push("success");
+    expect(kindOf(await itemOf(world))).toBe("first");
+    await says(world, MAINTAINER, asks("changes-requested"));
+    expect(kindOf(await itemOf(world))).toBe("reply");
+    world.push("success");
+    expect(kindOf(await itemOf(world))).toBe("update");
   });
 
   it("gives the first yes its label with the pass", async () => {

@@ -14,8 +14,9 @@ export type Thread = {
   author: string;
   open: Request[];
   asked: number;
-  /** `sha` is the version a review of GitHub's asked about; the crew's comments name none. */
-  lastAsk: { at: number; sha: string | null } | null;
+  lastAsk: { at: number } | null;
+  /** The newest version known to have been read whole. */
+  lastRead: string | null;
   words: Words[];
   before: Words[];
   others: { id: number; where: string; login: string; at: number }[];

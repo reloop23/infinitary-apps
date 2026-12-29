@@ -13,9 +13,9 @@ import { parseArgs } from "node:util";
 import type { Decision, Outcome } from "./decide.ts";
 import type { Kind } from "./queue.ts";
 
-/** One version with its right answer. `firstYes` is null where the project had already said yes. */
+/** One reading of a version with its right answer: a reply has the version its request was about read again. `firstYes` is null where the project had already said yes. */
 export type Expected = { number: number; head: string; kind: Kind; expected: "request" | "pass" | "neither"; firstYes: boolean | null };
-export type Got = Pick<Decision, "number" | "head" | "outcome" | "firstYes">;
+export type Got = Pick<Decision, "number" | "head" | "kind" | "outcome" | "firstYes">;
 export type Score = {
   /** Right, wrongly given, wrongly withheld, and rightly withheld. */
   counts: { right: number; wrong: number; missed: number; held: number };
@@ -51,13 +51,13 @@ export function scoreOf(pairs: readonly { want: boolean; got: boolean }[]): Scor
   };
 }
 
-/** Scores the items of `kinds`; a decision about another version of a pull request answers nothing. */
+/** Scores the items of `kinds`; a decision about another version, or another kind of reading of the same one, answers nothing. */
 export function scoreReviews(set: readonly Expected[], decisions: readonly Got[], kinds: readonly Kind[] = ["first", "update", "reply"]): Report {
-  const key = ({ number, head }: { number: number; head: string }) => `${number} ${head}`;
+  const key = ({ number, head, kind }: { number: number; head: string; kind: Kind }) => `${number} ${head} ${kind}`;
   const items = set.filter((item) => kinds.includes(item.kind));
-  if (new Set(items.map(key)).size !== items.length) throw new Error("the set names one version twice");
-  const byVersion = new Map(decisions.map((decision) => [key(decision), decision]));
-  const rows = items.map((item) => ({ item, got: byVersion.get(key(item)) }));
+  if (new Set(items.map(key)).size !== items.length) throw new Error("the set names one reading twice");
+  const byReading = new Map(decisions.map((decision) => [key(decision), decision]));
+  const rows = items.map((item) => ({ item, got: byReading.get(key(item)) }));
   const gave = (outcomes: readonly Outcome[], got: Got | undefined) => got !== undefined && outcomes.includes(got.outcome);
   return {
     items: items.length,
