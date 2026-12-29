@@ -1,0 +1,52 @@
+name: Approval ended pictures
+on:
+  push:
+    branches: ["tmp/approval-ended-pictures"]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env:
+          INFINITARY_PHONE_FILES: skip
+      - uses: ./.github/actions/linux-desktop
+      - name: Take the before and after pictures
+        env:
+          SCREEN: 2560x1600x24
+        run: |
+          set -euo pipefail
+          after="$(git rev-parse HEAD)"
+          out="$RUNNER_TEMP/pictures"; mkdir -p "$out"
+          cp tests/e2e/zz-approval-ended-pictures.spec.ts "$RUNNER_TEMP/spec.ts"
+          for state in before after; do
+            if [ "$state" = before ]; then git checkout -q --detach a35eea5b7a3; else git checkout -q --detach "$after"; fi
+            cp "$RUNNER_TEMP/spec.ts" tests/e2e/zz-approval-ended-pictures.spec.ts
+            pnpm install --frozen-lockfile
+            pnpm build
+            PICTURES_OUT="$out" PICTURES_STATE=$state scripts/on-screen.sh pnpm exec playwright test tests/e2e/zz-approval-ended-pictures.spec.ts --no-deps --retries 0
+            rm -f tests/e2e/zz-approval-ended-pictures.spec.ts
+          done
+          ls -la "$out"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approval-ended-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 1
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approval-ended-results
+          path: test-results
+          retention-days: 1
