@@ -254,7 +254,6 @@ const HOST_MARKS = [
   "data-merge-line",
   "data-inf-plan-parts",
   "data-inf-plan-steps",
-  "data-inf-review-advice-block",
 ];
 /** Elements whose text is one prose block. */
 const BLOCKS = new Set(["p", "li", "blockquote", "dd", "dt", "pre", "figcaption"]);

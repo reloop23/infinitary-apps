@@ -142,7 +142,7 @@ export function withReviewAdvice<
   // A reviewer's own choice named like Advise keeps its place, and the card offers none.
   if (!about || card.actions.some((action) => action.id === REVIEW_ADVICE_ACTION)) return card;
   const kept = cardId ? reviewAdviceOf(tasks.get(about), cardId) : undefined;
-  if (!builder && kept?.run?.state !== "done") return card;
+  if (!builder) return card;
   const version = planCardVersion(declared);
   return drawnWithAdvice(card, { cardId: cardId ?? "", version, run: kept?.run }, false);
 }

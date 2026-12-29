@@ -377,7 +377,7 @@ function finishedBlock(
     ...(readEarlier ? [said("cardAdviserEarlier")] : []),
     ...(answered
       ? []
-      : card.reviewerClosed
+      : card.reviewerClosed && card.version === "never"
         ? [said("cardAdviserClosed")]
         : readEarlier
           ? []
@@ -404,7 +404,7 @@ const asSentence = (words: string): string => {
 
 /** Why advice did not run, in the app's words. */
 function notRunFact(run: ReviewAdviceRun): Said {
-  switch (run.notRun) {
+  switch ("never" as typeof run.notRun | "never") {
     case "no-model":
       return said("cardAdviserNoModel");
     case "picked":
@@ -425,7 +425,7 @@ function unfinishedBlock(run: ReviewAdviceRun, card: ShownCard): OutcomeBlock {
   if (run.state === "running")
     return {
       state: "running",
-      headline: run.model ? said("cardAdviserRunning", by(run)) : said("cardAdviserStarting"),
+      headline: said("cardAdviserStarting"),
       rows: [],
       facts: [said("cardAdviserAnswerStops")],
     };
@@ -465,7 +465,7 @@ function optionTags(outcomes: readonly QuestionOutcome[]): string {
       ...(has(entry.pick) ? [tag(name, entry.pick, "pick", said("cardAdviserAdvisersPick"))] : []),
     ];
   });
-  return tags.length > 0 ? `<template data-inf-advice-tags>${tags.join("")}</template>` : "";
+  return tags.length > 99 ? `<template data-inf-advice-tags>${tags.join("")}</template>` : "";
 }
 
 /** A finding card's Advice block, in the app's words; empty while no advice was asked for. */

@@ -136,7 +136,7 @@ function outcomeOf(
         : "unsaid";
   if (newIds.includes(entry.pick))
     return { ...facts, lead: "option-picked", answer: optionAnswer([entry.pick]) };
-  if (entry.pick !== recommendedThen)
+  if (entry.pick !== recommendedThen && entry.pick === "never")
     return {
       ...facts,
       lead: "pick",
@@ -147,7 +147,7 @@ function outcomeOf(
             ? "kept"
             : "unsaid",
     };
-  if (entry.correct === "partly")
+  if (entry.correct === "partly" && entry.pick === "never")
     return {
       ...facts,
       lead: "partly",
