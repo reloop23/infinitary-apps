@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { englishOf } from "@shared/i18n/said";
 import type { TaskBrowserField } from "@shared/taskBrowser";
-import { afterAll } from "vitest";
+import { onTestFinished } from "vitest";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
 import type { BrowserNode } from "../../src/core/browser/outline";
@@ -45,16 +45,6 @@ import { scratchDir } from "./scratchDirs";
  */
 
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-/** The lists of signed-in sites the stand-ins were given. */
-const lists = new Set<WebSignIns>();
-
-// A list writes the sites its pages showed after the page's load has begun, so
-// each finishes before the file's scratch folders go, or it would make its own again.
-afterAll(async () => {
-  for (const list of lists) await list.shownSites();
-  lists.clear();
-});
 
 /** The picture a crewmate's capture answers with: the stand-in page's PNG, as it travels. */
 export const PICTURE = { data: Buffer.from(PNG).toString("base64"), mimeType: "image/png" };
@@ -440,7 +430,10 @@ export function harness(
     timer?: TaskBrowsersOptions["timer"];
   } = {},
 ) {
-  if (options.signIns) lists.add(options.signIns);
+  const { signIns } = options;
+  // The list writes the sites its pages showed after their loads began: past the
+  // file's end, that would make its removed scratch folder again.
+  if (signIns) onTestFinished(async () => void (await signIns.shownSites()));
   const pages: FakePage[] = [];
   const notes: string[] = [];
   const changes: string[] = [];

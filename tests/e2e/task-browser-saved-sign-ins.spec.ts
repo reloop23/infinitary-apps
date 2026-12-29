@@ -18,7 +18,7 @@ import {
   USE_WITHOUT_ASKING_LABEL,
 } from "../../src/shared/taskBrowser";
 import { MOCK_LEAVE_WAITING } from "./browserScript";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, shippedChromiumEntry } from "./launch";
 import { resizeWindow } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { heroShot } from "./pictures";
@@ -70,7 +70,12 @@ import { runFromSearch } from "./windowKeys";
 let launched: LaunchedApp;
 
 test.beforeAll(async () => {
-  launched = await launchApp({ withMockProvider: true, scenarios: [taskBrowserJourneys] });
+  launched = await launchApp({
+    withMockProvider: true,
+    scenarios: [taskBrowserJourneys],
+    // A site's storage inside another site's page is its own only as Chromium ships.
+    entry: shippedChromiumEntry(),
+  });
 });
 
 test.afterAll(async () => {
@@ -556,6 +561,9 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
           .toBe("Signed in as sam@example.com");
         // The club's part of the shop's page keeps a member's session of its own.
         await clickOnPage(app, page, task.id, clubUrl, "shop");
+        await expect
+          .poll(shopSays)
+          .toEqual({ member: "Not a club member", basket: "Basket empty" });
         await clickOnPage(app, page, task.id, shopUrl, "join");
         await expect.poll(shopSays).toEqual({ member: "Club member", basket: "Basket kept" });
         await clickOnPage(app, page, task.id, shopUrl, "club");

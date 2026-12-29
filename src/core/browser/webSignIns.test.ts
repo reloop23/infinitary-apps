@@ -327,6 +327,8 @@ describe("the sites the kept profile showed", () => {
     const root = folder();
     const store = new WebSignIns(root);
     store.shown("club.example", "page");
+    await store.shownSites();
+    expect(await shownIn(root)).toEqual([["club.example", "page"]]);
     await store.forgetShown();
     expect(await shownIn(root)).toEqual([]);
     store.shown("club.example", "frame");

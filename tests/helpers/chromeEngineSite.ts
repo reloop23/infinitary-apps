@@ -225,6 +225,7 @@ function storesPage(query: URLSearchParams): string {
   const frames = (query.get("frames") ?? "").split(",").filter(Boolean);
   const depth = Number(query.get("depth"));
   const act = query.get("act") === "keeps" ? "keeps" : "looks";
+  const visit = Number(query.get("visit"));
   return `<!doctype html><title>Stores</title><script type="module">
 const files = () => navigator.storage.getDirectory();
 const kinds = {
@@ -237,20 +238,27 @@ if (${act === "keeps"}) for (const [keep] of Object.values(kinds)) await keep();
 const holds = [];
 for (const [name, [, held]] of Object.entries(kinds)) if (await held()) holds.push(name);
 const hosts = [location.origin, ...location.ancestorOrigins].map((origin) => new URL(origin).hostname);
-await fetch("/holds?" + new URLSearchParams({ where: hosts.join(" in "), what: holds.join(" ") }));
-</script>${depth > 0 ? frames.map((host) => `<iframe src="${storesAt(host, act, frames, depth - 1).replaceAll("&", "&amp;")}"></iframe>`).join("") : ""}`;
+await fetch("/holds?" + new URLSearchParams({ visit: "${visit}", where: hosts.join(" in "), what: holds.join(" ") }));
+</script>${depth > 0 ? frames.map((host) => `<iframe src="${`${storesAt(host, act, frames, depth - 1)}&visit=${visit}`.replaceAll("&", "&amp;")}"></iframe>`).join("") : ""}`;
 }
 
-/** What every document of such a page said it holds, once all `count` have: "frame in page" to the kinds. */
+let visits = 0;
+
+/**
+ * What every document of such a page said it holds, once all `count` have:
+ * "frame in page" to the kinds. Each visit has a number of its own, since a
+ * page opened before it can still be telling the site what it held.
+ */
 export async function holdings(
   open: (url: string) => Promise<unknown>,
   url: string,
   count: number,
 ): Promise<Record<string, string>> {
-  seen.length = 0;
-  await open(url);
+  visits += 1;
+  const visit = `/holds?visit=${visits}&`;
+  await open(`${url}&visit=${visits}`);
   return until(() => {
-    const said = seen.filter(({ path }) => path.startsWith("/holds?"));
+    const said = seen.filter(({ path }) => path.startsWith(visit));
     if (said.length < count) return undefined;
     return Object.fromEntries(
       said.map(({ path }) => {
