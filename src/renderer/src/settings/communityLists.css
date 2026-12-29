@@ -127,7 +127,7 @@
 .fm-shared-order > select {
   max-width: 100%;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-1);
+  border: 1px solid var(--field-line, var(--line-1));
   border-radius: var(--radius-m);
   background: var(--bg-2);
   color: var(--fg-1);
